@@ -1,0 +1,7 @@
+contrast,AUROC_median,IQR_lo,IQR_hi,n_repeats,null_p5,null_p95
+WT vs SH (all),0.9683,0.9655,0.9706,200,0.2691,0.7059
+WT vs SH (SH n=8),0.9632,0.9559,0.9743,200,0.2243,0.7353
+WT vs GT,0.4283,0.386,0.4706,200,0.2353,0.7353
+"WT vs GT, shuffled",0.4908,0.375,0.5956,2000,nan,nan
+
+empirical_p_WTvsGT_vs_null,0.63618
