@@ -2,7 +2,10 @@
 Figure 1, panel g: rotarod, latency to fall.
 
 Groups: WT, SH (Shank3 mutant + AAV-GFP), GT (Shank3 mutant + AAV-miniSHANK3),
-all from the high-dose batch. n = 26 / 29 / 19. Bars are group means with
+all from the high-dose batch. n = 26 / 25 / 19 (SH 218-221 set to NaN in
+v18: their values duplicated those of SH 214-217; WT 110 trial 2 corrected
+to 272 s in v18, a recording typo of 372 previously capped at 300). Bars are
+group means with
 s.e.m. whiskers over a beeswarm of individual animals. The script reads the
 axis label, title and y limits from the .mat file.
 

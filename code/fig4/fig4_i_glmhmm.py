@@ -11,26 +11,26 @@ in the center, 0 for one at the edge, with d = 1 - y_touches above or below
 STATE_THRESH = 0.3) and
 state1_prob_data.mat ... state5_prob_data.mat (wt_prob, sh_prob, gt_prob: the
 probability of that state at each touch, NaN at the first L = 3 touches, which
-only serve as the model's lag inputs). k_sweep_data.mat holds the K-sweep
-log-likelihood, AIC and BIC (LL, AIC, BIC, for K = 1 to 5).
+only serve as the model's lag inputs). glmhmm_model_v17.mat holds the frozen
+model (beta, A, pi0), and k_sweep_data.mat the K-sweep log-likelihood, AIC and
+BIC (LL, AIC, BIC, for K = 1 to 5) from the v17 model selection.
 
-The probabilities come from the model below, trained on the center_data.mat
-sequences (symbol 1, "edge", for 0 and symbol 2, "center", for 1). Animals with
-at least MIN_SEQ_LEN (10) touches are pooled across WT, SH and GT to train a
-single shared model.
+Model. A frozen K = 5 state GLM-HMM, fitted in v17 and not refit since. Each
+state carries its own logistic regression for the probability of switching
+symbol (symbol 1, "edge", for 0 and symbol 2, "center", for 1), with an
+intercept and the previous L = 3 binary symbols as regressors (D = L + 1 = 4
+coefficients per state). It was trained in v17 on the v17 center_data
+sequences of every animal with at least MIN_SEQ_LEN (10) touches, pooled
+across WT, SH and GT, by expectation-maximization (seed 12345; Dirichlet
+transition prior with self-transition weight 12; ridge-penalized IRLS for the
+GLM weights, penalty 1e-4; stopping at a relative log-likelihood improvement
+below 1e-8). In v18, duplicated sessions were removed from center_data.mat and
+the corrected sequences were scored with this frozen model; the model was not
+retrained, so every animal whose touches did not change keeps its v17 state
+probabilities.
 
-Model. A K = 5 state GLM-HMM. Each state carries its own logistic regression
-for the probability of switching symbol, with an intercept and the previous
-L = 3 binary symbols as regressors (D = L + 1 = 4 coefficients per state).
-Transitions use a Dirichlet prior with self-transition weight SELF_BIAS = 12.
-Fitting is by expectation-maximization: a scaled forward-backward E step, a
-ridge-penalized IRLS M step for the GLM weights (LAMBDA_RIDGE = 1e-4) and a
-MAP M step under the Dirichlet prior for the transition matrix. EM stops at a
-relative log-likelihood improvement below TOL_EM (1e-8) or after MAX_EM
-(20000) iterations.
-
-Every animal is then decoded to give its state probabilities at each touch
-(the state<k>_prob rows). Per-state usage is the mean of that state's probability
+Every animal with at least MIN_SEQ_LEN touches is scored with the frozen model
+to give its state probabilities at each touch (the state<k>_prob rows). Per-state usage is the mean of that state's probability
 row, and per-state bias comes from the probability-weighted 2 x 2 table of
 consecutive touches (each pair adds 0.5 * (p[t-1] + p[t]) to its
 (previous, current) cell, rows normalized): the mean probability of a center
@@ -38,7 +38,7 @@ touch under that state, 0.5 * (P(center | edge) + P(center | center)).
 
 Figures produced:
   p1     Training log-likelihood, AIC and BIC against the number of states,
-         from a separate K = 1..5 sweep with the same EM settings.
+         from the v17 K = 1..5 sweep (k_sweep_data.mat).
   p2-p4  One panel per group. Upward bars are the median per-state bias,
          downward bars the median per-state usage, with per-animal jittered
          points, a black median marker and a black 25th-75th percentile bar.
@@ -46,15 +46,16 @@ Figures produced:
          the same order in every group; the x tick labels give the
          underlying state index.
 
-Fitting the model and the K sweep together take about 50 minutes, so the
-script plots from those files by default. Set the environment variable
-GT_REFIT=1 to refit from center_data.mat and rewrite the probability and
-K-sweep files.
+The script plots from the stored state files by default. Set the environment
+variable GT_RESCORE=1 to score center_data.mat with the frozen model and
+rewrite the state<k>_prob files and data/fig4/fig4_j_state_occupancy/state3.mat
+(100 x the usage of state s4, the least center-biased state, per animal) before
+plotting. Rescoring takes seconds and reproduces the stored files (to about
+1e-10, the precision to which the stored v17 probabilities were saved).
 
 No group comparison test is applied; the outputs are log-likelihood, AIC, BIC
-and descriptive medians and quartiles. The EM weight initialization is seeded
-(12345). Point jitter is unseeded, so horizontal offsets differ slightly
-between runs.
+and descriptive medians and quartiles. Point jitter is unseeded, so horizontal
+offsets differ slightly between runs.
 """
 
 import os
@@ -75,17 +76,14 @@ N_STATES = 5
 TYPES = [1, 4, 5]
 GROUPS = ["wt", "sh", "gt"]
 
-# GT_REFIT=1 refits from center_data.mat and rewrites the state files.
-REFIT = os.environ.get("GT_REFIT", "0") not in ("", "0")
+# GT_RESCORE=1 scores center_data.mat with the frozen v17 model and rewrites the state files.
+RESCORE = os.environ.get("GT_RESCORE", "0") not in ("", "0")
 
 L = 3
-MAX_EM = int(os.environ.get("GT_MAX_EM", "20000"))   # EM iteration cap. Lower
-# it with GT_MAX_EM, alongside GT_REFIT=1, for a quick layout preview, in which
-# case the model is not converged and the numbers are not final.
-TOL_EM = 1e-8
-LAMBDA_RIDGE = 1e-4
-SELF_BIAS = 12
 K_VALUES = [1, 2, 3, 4, 5]
+MODEL_FILE = "glmhmm_model_v17.mat"     # frozen model, in this panel's data folder
+OCC_STATE = 3                           # 0-based index of s4, the least center-biased state
+OCC_DIR = os.path.join(HERE, "..", "..", "data", "fig4", "fig4_j_state_occupancy")
 
 
 # Data assembly
@@ -119,25 +117,6 @@ def make_lag_design(y01, lag):
     y_prev = y01[lag - 1: T - 1]
     y_switch = (y_curr != y_prev).astype(float)
     return X, y_switch
-
-
-def make_pooled_design(seqs, lag):
-    X_all, y_all, slices = [], [], []
-    row = 0
-    for seq in seqs:
-        y01 = seq - 1
-        X, y = make_lag_design(y01, lag)
-        n = X.shape[0]
-        if n == 0:
-            slices.append((row, row - 1))
-            continue
-        X_all.append(X)
-        y_all.append(y)
-        slices.append((row, row + n - 1))
-        row += n
-    X_all = np.vstack(X_all) if X_all else np.zeros((0, lag + 1))
-    y_all = np.concatenate(y_all) if y_all else np.zeros(0)
-    return X_all, y_all, slices
 
 
 def fb_core(like, A, pi0):
@@ -177,114 +156,6 @@ def fb_core(like, A, pi0):
     return Gamma, Xi, ll
 
 
-def e_step_glm_hmm(X_all, y_all, slices, beta, A, pi0):
-    K = beta.shape[1]
-    Gamma_cells, Xi_cells = [], []
-    ll_sum = 0.0
-    for (r0, r1) in slices:
-        if r1 < r0:
-            Gamma_cells.append(None)
-            Xi_cells.append(None)
-            continue
-        X = X_all[r0:r1 + 1]
-        y = y_all[r0:r1 + 1]
-        P1 = sigmoid(X @ beta)
-        P1 = np.clip(P1, np.finfo(float).eps, 1 - np.finfo(float).eps)
-        like = (P1 * y[:, None] + (1 - P1) * (1 - y[:, None])).T   # (K, n)
-        Gamma, Xi, ll = fb_core(like, A, pi0)
-        Gamma_cells.append(Gamma)
-        Xi_cells.append(Xi)
-        ll_sum += ll
-    return Gamma_cells, Xi_cells, ll_sum
-
-
-def m_step_transitions(Gamma_cells, Xi_cells, self_bias):
-    K = None
-    for xi in Xi_cells:
-        if xi is not None:
-            K = xi.shape[0]
-            break
-    if K is None:
-        raise ValueError("No valid sequences for transition update.")
-
-    Cexp = np.zeros((K, K))
-    pi_acc = np.zeros(K)
-    for Gm, Xi in zip(Gamma_cells, Xi_cells):
-        if Gm is None:
-            continue
-        Cexp += Xi.sum(axis=2)
-        pi_acc += Gm[:, 0]
-
-    A_prior = np.ones((K, K))
-    np.fill_diagonal(A_prior, self_bias)
-    A_new = Cexp + A_prior
-    A_new = A_new / A_new.sum(axis=1, keepdims=True)
-    pi0_new = pi_acc / pi_acc.sum() if pi_acc.sum() > 0 else np.ones(K) / K
-    if not np.all(np.isfinite(pi0_new)):
-        pi0_new = np.ones(K) / K
-    return A_new, pi0_new
-
-
-def irls_logreg(X, y, w, lam, max_it=50, tol=1e-6):
-    D = X.shape[1]
-    b = np.zeros(D)
-    I = np.eye(D)
-    for _ in range(max_it):
-        eta = X @ b
-        p = 1.0 / (1.0 + np.exp(-eta))
-        p = np.clip(p, 1e-9, 1 - 1e-9)
-        W = w * p * (1 - p)
-        z = eta + (y - p) / np.maximum(p * (1 - p), 1e-9)
-        XtW = X.T * W
-        H = XtW @ X + lam * I
-        g = XtW @ z
-        b_new = np.linalg.solve(H, g)
-        if np.linalg.norm(b_new - b) < tol * (1 + np.linalg.norm(b)):
-            b = b_new
-            break
-        b = b_new
-    return b
-
-
-def m_step_betas(X_all, y_all, Gamma_cells, slices, K, lam):
-    D = X_all.shape[1]
-    beta_new = np.zeros((D, K))
-    for k in range(K):
-        w_all = np.zeros(X_all.shape[0])
-        for (r0, r1), Gm in zip(slices, Gamma_cells):
-            if r1 < r0 or Gm is None:
-                continue
-            w_all[r0:r1 + 1] = Gm[k, :]
-        beta_new[:, k] = irls_logreg(X_all, y_all, w_all, lam)
-    return beta_new
-
-
-def fit_glm_hmm(seqs_train, K, D, rng, max_em=MAX_EM, tol_em=TOL_EM,
-                 self_bias=SELF_BIAS, lam=LAMBDA_RIDGE, verbose=False, label=""):
-    X_all, y_all, slices = make_pooled_design(seqs_train, L)
-    beta = 0.01 * rng.standard_normal((D, K))
-    A = np.ones((K, K))
-    np.fill_diagonal(A, self_bias)
-    A = A / A.sum(axis=1, keepdims=True)
-    pi0 = np.ones(K) / K
-
-    prev_ll = -np.inf
-    ll_sum = prev_ll
-    for it in range(max_em):
-        Gamma_cells, Xi_cells, ll_sum = e_step_glm_hmm(X_all, y_all, slices, beta, A, pi0)
-        A_new, pi0_new = m_step_transitions(Gamma_cells, Xi_cells, self_bias)
-        beta_new = m_step_betas(X_all, y_all, Gamma_cells, slices, K, lam)
-        rel_improve = (ll_sum - prev_ll) / max(1, abs(prev_ll))
-        if verbose:
-            print(f"  [{label}] EM {it+1:3d} | LL={ll_sum:.6f} | rel={rel_improve:.3e}")
-        beta, A, pi0 = beta_new, A_new, pi0_new
-        if rel_improve < tol_em:
-            break
-        prev_ll = ll_sum
-
-    return dict(beta=beta, A=A, pi0=pi0, ll=ll_sum, X_all=X_all, y_all=y_all, slices=slices)
-
-
 def posterior_glm_hmm_sequence(X_seq, y_switch, beta, A, pi0):
     if X_seq.shape[0] == 0:
         K = A.shape[0]
@@ -298,22 +169,6 @@ def posterior_glm_hmm_sequence(X_seq, y_switch, beta, A, pi0):
     rows[rows == 0] = 1
     Texp = Cexp / rows
     return Gamma, Texp
-
-
-def _k_sweep(seqs_train, D, rng):
-    """Refit the model at each K in K_VALUES and return LL, AIC and BIC."""
-    LL_perK, AIC_perK, BIC_perK = [], [], []
-    for K in K_VALUES:
-        fit = fit_glm_hmm(seqs_train, K, D, rng, label=f"K={K} sweep")
-        LL_perK.append(fit["ll"])
-        Nobs = fit["y_all"].size
-        p = D * K + K * (K - 1) + (K - 1)
-        AIC_perK.append(2 * p - 2 * fit["ll"])
-        BIC_perK.append(p * np.log(max(1, Nobs)) - 2 * fit["ll"])
-    return {"K_values": np.array(K_VALUES, dtype=float),
-            "LL_perK": np.array(LL_perK),
-            "AIC_perK": np.array(AIC_perK),
-            "BIC_perK": np.array(BIC_perK)}
 
 
 # Panels
@@ -422,109 +277,42 @@ def _panel_group_bias_usage(group_label, bias, usage, STY, rng_plot, order):
     return fig
 
 
-def _fit_all(data_dir):
-    """Fit the K = 5 model, run the K sweep and decode every animal.
+def load_model(data_dir):
+    """The frozen v17 GLM-HMM: beta ((L + 1) x K), A (K x K) and pi0 (K)."""
+    M = loadmat(os.path.join(data_dir, MODEL_FILE))
+    return (np.asarray(M["beta"], dtype=float), np.asarray(M["A"], dtype=float),
+            np.asarray(M["pi0"], dtype=float).ravel())
 
-    Returns the arrays the four sub-panels draw: the fitted parameters, the
-    global state order, the K-sweep LL/AIC/BIC, the per-animal per-state bias
-    and usage of each group, and the sequence counts printed by _report."""
-    rng_em = np.random.default_rng(12345)   # seeds the EM weight initialization
 
-    print("fig4_i_glmhmm: reading the per-animal binary sequences (types 1,4,5)...")
+def rescore(data_dir):
+    """Score every animal of center_data.mat with the frozen model: decoded[g][a] =
+    (touches, K x n state probabilities) for animals with at least MIN_SEQ_LEN touches."""
+    beta, A, pi0 = load_model(data_dir)
     animal_obs = _build_animal_obs(data_dir)
-
-    counts = {}
-    for g in GROUPS:
-        idx = [a for a in range(1000) if animal_obs[g][a] is not None]
-        tot0 = sum(int(np.sum(animal_obs[g][a] - 1 == 0)) for a in idx)
-        tot1 = sum(int(np.sum(animal_obs[g][a] - 1 == 1)) for a in idx)
-        ratios = [np.mean(animal_obs[g][a] - 1) for a in idx]
-        counts[g] = np.array([len(idx), tot0, tot1, float(np.mean(ratios))])
-
-    seqs_train = []
-    seq_owner = []   # (group, animal_idx) parallel to seqs_train
+    decoded = {g: {} for g in GROUPS}
     for g in GROUPS:
         for a in range(1000):
             O = animal_obs[g][a]
-            if O is not None and O.size >= MIN_SEQ_LEN:
-                seqs_train.append(O)
-                seq_owner.append((g, a))
-    n_pooled = int(sum(s.size for s in seqs_train))
-    print(f"Collected {len(seqs_train)} animals (WT+SH+GT combined) with >= {MIN_SEQ_LEN} samples for TRAINING.")
-
-    D = L + 1
-
-    print(f"Fitting main K={N_STATES} GLM-HMM ({n_pooled} pooled observations)...")
-    fit = fit_glm_hmm(seqs_train, N_STATES, D, rng_em, label=f"K={N_STATES} main")
-    beta, A, pi0 = fit["beta"], fit["A"], fit["pi0"]
-    print(f"  converged: LL={fit['ll']:.3f}")
-
-    # Decode every animal: per-state usage and 0/1 observation-transition matrices.
-    usage_by_group = {g: np.full((1000, N_STATES), np.nan) for g in GROUPS}
-    obs01_trans_by_state = {g: [None] * 1000 for g in GROUPS}
-    decoded = {g: {} for g in GROUPS}      # animal -> (touches from the 4th on, probabilities)
-
-    for g, a in seq_owner:
-        O = animal_obs[g][a]
-        y_seq = O - 1
-        X_seq, y_switch = make_lag_design(y_seq, L)
-        Gamma, _ = posterior_glm_hmm_sequence(X_seq, y_switch, beta, A, pi0)
-        if Gamma.shape[1] == 0:
-            continue
-        decoded[g][a] = (y_seq, Gamma)
-        usage_by_group[g][a, :] = Gamma.mean(axis=1)
-
-        T = y_seq.size
-        mats = [None] * N_STATES
-        if T >= L + 2:
-            for k in range(N_STATES):
-                C = np.zeros((2, 2))
-                for t_g in range(1, Gamma.shape[1]):
-                    y_prev = y_seq[L + t_g - 1]
-                    y_curr = y_seq[L + t_g]
-                    if np.isnan(y_prev) or np.isnan(y_curr):
-                        continue
-                    w = 0.5 * (Gamma[k, t_g - 1] + Gamma[k, t_g])
-                    C[int(y_prev), int(y_curr)] += w
-                rows = C.sum(axis=1, keepdims=True)
-                rows[rows == 0] = 1
-                mats[k] = C / rows
-        obs01_trans_by_state[g][a] = mats
-
-    # Per-animal per-state bias, drawn by sub-panels p2-p4.
-    R = {}
-    for g in GROUPS:
-        bias = np.full((1000, N_STATES), np.nan)
-        for a in range(1000):
-            mats = obs01_trans_by_state[g][a]
-            if mats is None:
+            if O is None or O.size < MIN_SEQ_LEN:
                 continue
-            for s in range(N_STATES):
-                M = mats[s]
-                if M is None or not np.all(np.isfinite(M)):
-                    continue
-                bias[a, s] = 0.5 * (M[0, 1] + M[1, 1])
-        R[f"bias_{g}"] = bias
-        R[f"usage_{g}"] = usage_by_group[g]
+            y_seq = O - 1
+            X_seq, y_switch = make_lag_design(y_seq, L)
+            Gamma, _ = posterior_glm_hmm_sequence(X_seq, y_switch, beta, A, pi0)
+            if Gamma.shape[1] == 0:
+                continue
+            decoded[g][a] = (y_seq, Gamma)
+    return decoded
 
-    # Global state ordering, by pooled (all-group) median center bias; the
-    # per-group panels below are sorted by it.
-    all_bias = np.vstack([R[f"bias_{g}"] for g in GROUPS])
-    all_bias = all_bias[np.any(~np.isnan(all_bias), axis=1)]
-    global_med_bias = (np.nanmedian(all_bias, axis=0) if all_bias.size
-                       else np.full(N_STATES, np.nan))
 
-    # Sub-panel p1: refit at each K for the LL/AIC/BIC curves.
-    print("K-sweep (LL/AIC/BIC vs K)...")
-    R.update(_k_sweep(seqs_train, D, rng_em))
-
-    R.update(beta=beta, A=A, pi0=pi0, L=L, N_STATES=N_STATES,
-             global_order=np.argsort(global_med_bias),
-             global_med_bias=global_med_bias, ll=fit["ll"],
-             n_train=len(seqs_train), n_pooled=n_pooled,
-             **{f"counts_{g}": counts[g] for g in GROUPS})
-    R["decoded"] = decoded
-    return R
+def occupancy_file(decoded):
+    """state3.mat for panel j: per animal 100 x the mean probability of state OCC_STATE (s4)."""
+    r = {}
+    for i, g in enumerate(GROUPS, start=1):
+        v = np.full((1, 1000), np.nan)
+        for a, (y, G) in decoded[g].items():
+            v[0, a] = 100 * G[OCC_STATE].mean()
+        r[f"r{i}"] = v
+    return r
 
 
 def state_files(decoded):
@@ -605,14 +393,16 @@ def _report(R):
         print(f"  K={int(K):2d} | LL={ll:.3f} | AIC={aic:.3f} | BIC={bic:.3f}")
 
 
-def main(data_dir=DATA, out_dir=HERE, refit=REFIT):
+def main(data_dir=DATA, out_dir=HERE, rescore_first=RESCORE):
     STY = gt_init()
     rng_plot = np.random.default_rng()
 
-    if refit or not os.path.exists(os.path.join(data_dir, "state1_prob_data.mat")):
-        F = _fit_all(data_dir)
-        files = {data_dir: state_files(F["decoded"])}
-        files[data_dir]["k_sweep_data.mat"] = {k: F[f"{k}_perK"] for k in ("LL", "AIC", "BIC")}
+    if rescore_first or not os.path.exists(os.path.join(data_dir, "state1_prob_data.mat")):
+        print("fig4_i_glmhmm: scoring center_data.mat with the frozen v17 model "
+              f"({MODEL_FILE})")
+        decoded = rescore(data_dir)
+        files = {data_dir: {k: v for k, v in state_files(decoded).items() if k != "center_data.mat"},
+                 OCC_DIR: {"state3.mat": occupancy_file(decoded)}}
         for folder, named in files.items():
             os.makedirs(folder, exist_ok=True)
             for name, arrays in named.items():
@@ -620,7 +410,7 @@ def main(data_dir=DATA, out_dir=HERE, refit=REFIT):
                 print(f"  wrote {os.path.join(folder, name)}")
     else:
         print("fig4_i_glmhmm: plotting the state probabilities in data/fig4/fig4_i_glmhmm"
-              "\n  (set GT_REFIT=1 to refit from center_data.mat, which takes about 50 minutes)")
+              "\n  (set GT_RESCORE=1 to rescore center_data.mat with the frozen v17 model)")
     R = summarize_states(load_states(data_dir))
     R.update(load_k_sweep(data_dir))
 

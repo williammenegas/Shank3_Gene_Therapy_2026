@@ -88,13 +88,16 @@ animals).
 
 - Figures are designed in Arial. Without it, `gtstyle` falls back to Liberation
   Sans, which is metric-compatible, and prints a notice.
-- `fig4/fig4_i_glmhmm.py` and `edfig7/edfig7_g_glmhmm.py` fit a GLM-HMM, which
-  takes up to about 50 minutes, so the converged fit's per-animal state
-  probabilities are stored in `data` and both scripts plot from them and run in
-  seconds. `GT_REFIT=1` refits from the 0/1 touch sequences stored beside them
-  (`center_data.mat`) and overwrites the stored states; `GT_MAX_EM` caps the
-  number of EM iterations for a quick preview, in which case the model is not
-  converged. `fig4_g_touch_distributions.py` and
+- `fig4/fig4_i_glmhmm.py` and `edfig7/edfig7_g_glmhmm.py` use frozen GLM-HMMs,
+  fitted in v17 and stored as `glmhmm_model_v17.mat` in their data folders
+  (`beta`, `A`, `pi0`). The models are not refit: in v18, duplicated
+  touchscreen sessions were removed from the 0/1 touch sequences
+  (`center_data.mat`) and the corrected sequences were scored with the frozen
+  models. Both scripts plot from the stored per-animal state probabilities by
+  default; `GT_RESCORE=1` first scores `center_data.mat` with the frozen model
+  and rewrites the state-probability files and the occupancy inputs of Fig. 4j
+  and Extended Data Fig. 7h (`state3.mat`, `state3_control.mat`), which takes
+  seconds. `fig4_g_touch_distributions.py` and
   `edfig7_e_touch_distributions.py` plot their example animals' stored state
   lines.
 - Cross-validation folds in the classifier panels are unseeded, so

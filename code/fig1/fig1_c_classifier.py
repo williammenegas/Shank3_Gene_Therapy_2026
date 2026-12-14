@@ -12,9 +12,10 @@ to an L2-penalized logistic regression (penalty LAMBDA, intercept
 unpenalized) trained to discriminate WT from SH. Out-of-fold predictions come
 from NFOLD-fold stratified cross-validation. Animals missing a construct are
 scored by the available-case linear predictor, which rescales the observed
-weights to the total weight, so no animal is dropped. Within this batch only
-the fractional social state has missing values (11 / 26 WT, 10 / 29 SH,
-7 / 19 GT).
+weights to the total weight, so no animal is dropped. Within this batch the
+fractional social state has missing values (11 / 26 WT, 10 / 29 SH,
+7 / 19 GT), and rotarod is missing for SH 218-221 (set to NaN in v18: their
+values duplicated those of SH 214-217).
 
   a  Group separation on the link scale, bar plus beeswarm. eta = 0 is the
      decision boundary P = 0.5, not a zero quantity, so the bar encodes the

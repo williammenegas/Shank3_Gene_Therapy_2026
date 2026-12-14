@@ -3,9 +3,11 @@ animal per group.
 
 Data: `example_snippets.mat`, in this panel's data folder, holds one example
 animal per group (rows 242 for WT, 106 for SH and 103 for GT, 1-based) over the
-plotted window of 100 touches (WINDOW: touches 1001-1100, counted over session
-types 2 and 3 joined end to end) plus MARGIN = 4 touches on each side, which the
-axis limits cut:
+plotted window of 100 touches (WINDOWS: touches 1001-1100 for WT and GT and
+736-835 for SH, counted over session types 2 and 3 joined end to end) plus
+MARGIN = 4 touches on each side, which the axis limits cut. The SH window
+shows the same touches as before v18; it moved because two duplicated type-2
+sessions earlier in that animal's sequence were removed:
   `wt_center`, `sh_center`, `gt_center`   1 for a touch in the tablet center
                                            (1 - y_touches > 0.3), 0 for an
                                            outer touch
@@ -38,15 +40,15 @@ from gtstyle import *  # noqa: E402,F403
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "data", "edfig7", "edfig7_e_touch_distributions")
 
-WINDOW = (1001, 1100)
+WINDOWS = {"wt": (1001, 1100), "sh": (736, 835), "gt": (1001, 1100)}
 MARGIN = 4                         # touches stored on each side of the window
 N_STATES = 5                       # GLM-HMM states, labeled 1..N_STATES
 
 
-def _state_line_panel(state, STY, color):
+def _state_line_panel(state, window, STY, color):
     """Step line of the MAP state for one example, aligned to the raster window."""
     K = N_STATES
-    lo, hi = WINDOW
+    lo, hi = window
     x = np.arange(lo - MARGIN, hi + MARGIN + 1)
     fig, ax = plt.subplots(figsize=(1.020, 0.610), facecolor="w")
     ax.step(x, state, where="post", color=color, lw=STY.lw.fit)
@@ -63,12 +65,12 @@ def _state_line_panel(state, STY, color):
 def main(data_dir=DATA, out_dir=HERE):
     STY = gt_init()
     E = load_struct(os.path.join(data_dir, "example_snippets.mat"))
-    lo, hi = WINDOW
 
     figs = []
 
-    # ---- p1-p3: center/outer raster over the window [1001, 1100] ----------
+    # ---- p1-p3: center/outer raster over each example's window -------------
     for name, color in (("wt", STY.cmean[0]), ("sh", STY.cmean[1]), ("gt", STY.cmean[2])):
+        lo, hi = WINDOWS[name]
         shown = np.asarray(E[f"{name}_center"], dtype=float).ravel().copy()
         # the first and last touch of the window are drawn at 0, so the example window reads clearly
         shown[MARGIN] = 0
@@ -84,7 +86,7 @@ def main(data_dir=DATA, out_dir=HERE):
 
     # ---- p4-p6: GLM-HMM MAP-state step line, aligned under each raster -----
     for name, color in (("wt", STY.cmean[0]), ("sh", STY.cmean[1]), ("gt", STY.cmean[2])):
-        fig = _state_line_panel(np.asarray(E[f"{name}_state"], dtype=float).ravel(), STY, color)
+        fig = _state_line_panel(np.asarray(E[f"{name}_state"], dtype=float).ravel(), WINDOWS[name], STY, color)
         gt_figStyle(fig, STY)
         figs.append((f"stateline_{name}", fig))
 
