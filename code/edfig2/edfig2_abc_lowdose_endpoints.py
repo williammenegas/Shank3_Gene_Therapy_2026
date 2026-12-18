@@ -2,8 +2,11 @@
 
 This script draws three endpoints, one panel each: locomotion (panel a,
 distance traveled), rearing (panel b, rearing time) and social state
-(panel c, fraction of the session spent in the social state). Groups are WT,
-SH and low-dose GT.
+(panel c). Groups are WT, SH and low-dose GT.
+
+For panel c, the scored session is the first 5 minutes (300 seconds) of
+each video, regardless of recording length. The social state fraction is
+the share of that interval spent in the social state.
 
 Data: HD_LD_Merged_Data.xlsx, first sheet, header on the second row. The
 script reads only the columns these three endpoints require. Each animal
@@ -119,7 +122,7 @@ GROUP_COLORS = [
 
 # Spreadsheet column, panel title, raw y label, raw y limits, batch-normalize.
 ENDPOINTS = [
-    ("Distance\nTraveled (m)", "Locomotion", "Distance (m)", (0, 15000), True),
+    ("Distance\nTraveled (mm)", "Locomotion", "Distance (mm)", (0, 15000), True),
     ("Rearing\nTime (s)", "Rearing", "Time (s)", (0, 400), True),
     ("Frac Social\nState", "Social State", "Fraction of session", (0, 1.0), False),
 ]
@@ -240,14 +243,11 @@ def main(data_dir=DATA, out_dir=HERE, rng_seed=7, show=False):
 
     excel_path = os.path.join(data_dir, "HD_LD_Merged_Data.xlsx")
     T = pd.read_excel(excel_path, sheet_name=0, header=1)
-    print(f"  {len(T)} animals loaded (HD+LD merged)")
 
     # WT and SH pool both batches, normalized within batch; GT is low-dose only.
     group_raw = T.iloc[:, 1].astype(str)
     dose_raw = T.iloc[:, 2].astype(str)
     display_group, is_low, is_high = _assign_display_group(group_raw, dose_raw)
-    for g in range(1, 4):   # WT, SH, GT-low; group 4 (GT high dose) is not plotted
-        print(f"  {GROUP_LABELS[g-1]}: n={np.sum(display_group==g)}")
 
     os.makedirs(out_dir, exist_ok=True)
 

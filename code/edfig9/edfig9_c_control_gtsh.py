@@ -1,25 +1,28 @@
-"""
-edfig9_c_control_gtsh.py -- Extended Data Fig. 9, panel c.
+"""edfig9_c_control_gtsh.py -- Extended Data Fig. 9, panel c.
 
 GT-versus-SH effect size per endpoint in the CONTROL condition: the
-control-condition counterpart of the test-condition contrast in Figure 6e.
+control-condition counterpart of the test-condition GT-versus-SH forest in
+Figure 6e.
 
 WHAT IS PLOTTED. A forest plot of Hedges' g with its 95% confidence interval,
 one row per endpoint, across the 16 endpoints of the four domains (behavior,
-social, cognition, fMRI), with a q-value strip alongside. GT contributes 7 to
-8 animals.
+social, cognition, fMRI), with a q-value strip alongside. The number of
+animals depends on the endpoint: SH 6 to 13 and GT 6 to 8 (6 only for social
+attention).
 
 DATA. marm_{beh,soc,cog,fmri}_all.mat, the per-domain endpoint files shared
 by the Figure 6 panel family. Values are z-scored to the WT distribution
-separately within each condition, so WT sits at 0 +/- 1 in both conditions by
-construction.
+separately within each condition. The WT mean is zero and its sample
+standard deviation is one.
 
-STATISTICS. Two-sided permutation test on the difference of group means,
-20000 permutations per endpoint, adjusted by Benjamini-Hochberg across the 16
-endpoints of this contrast. The FDR family is this panel's 16 endpoints
-alone: it is not extended across the three contrasts of panels a to c, nor
-against the test-condition forests. A permutation p-value at this number of
-permutations carries a Monte-Carlo standard deviation of about 0.003.
+We recalculated the control cognitive endpoints from the updated touchscreen
+analyses and repeated the GT versus SH comparison. We updated Hedges' g,
+the 95% confidence intervals and the permutation p-values. We applied
+the Benjamini-Hochberg correction across all 16 endpoints for this
+contrast in the control condition.
+
+The two-sided tests use 20,000 permutations per endpoint to compare the
+group means.
 
 DISPLAY. The confidence intervals are marginal (g +/- 1.96 se) and are not
 adjusted for multiplicity, whereas the asterisks in the q strip are

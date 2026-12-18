@@ -1,5 +1,4 @@
-"""
-edfig10_b_male_only_groups.py -- Extended Data Fig. 10, panel b.
+"""edfig10_b_male_only_groups.py -- Extended Data Fig. 10, panel b.
 
 The Figure 6 analysis restricted to male animals: WT males, SH males and GT
 males across the 16 endpoints of the four domains (behavior, social,
@@ -14,18 +13,47 @@ WHAT IS PLOTTED. Six sub-panels:
          cross-validated AUROC for WT males against SH males.
   f      box plots of the link score eta by group.
 
-DATA. data_male/marm_{beh,soc,cog,fmri}_all.mat, written by
+DATA. data/edfig10/data_male/marm_{beh,soc,cog,fmri}_all.mat, written by
 _build_subsets.py from the shared per-domain endpoint files; run it first if
 the directory is absent. This script does that automatically.
 
-STATISTICS. Two-sided permutation test on the difference of group means,
-20000 permutations per endpoint, adjusted by Benjamini-Hochberg across the 16
-endpoints of each contrast separately. Effect size is Hedges' g with a
-marginal 95% confidence interval. The link score is fit on WT against SH with
-GT projected onto the resulting axis; its AUROC is cross-validated over five
-folds. The fold assignment is seeded (CV_SEED), so the reported value is
-reproducible. Animals observed in fewer than two of the four domains are
-excluded (min_domains=2), matching the combined classifier in Figure 6.
+STATISTICS. Two-sided permutation test on the difference of group means, 20000
+permutations per endpoint, adjusted by Benjamini-Hochberg across the 16
+endpoints of each contrast separately. Effect size is Hedges' g with a marginal
+95% confidence interval.
+
+We recalculated the cognitive endpoints and refitted the WT-versus-SH
+classifier using male animals with at least two measured domains.
+We updated the link scores and the five-fold AUROC. CV_SEED sets the
+fold assignment.
+
+To prevent data leakage from dyad-level measurements, we assigned both
+members of each WT social-test pair to the same cross-validation fold
+whenever both animals were included. Within each
+fold, we estimated each feature's mean and standard deviation using only
+the training animals. We used those values to standardize the held-out
+animals.
+
+GT SCORES. Panels e and f place each GT male at the mean of its projections
+onto the five cross-validation fold models (local_combined_eta). The
+published score panel (f) instead projects the GT males, and the SH and GT
+females it overlays as open circles, onto the model fitted once on all WT
+and SH males; its S curve (e) uses the fold-averaged GT scores, as here. WT
+and SH males have the same scores in both. The source data (EDFig10b) give
+both sets of values.
+
+DISPLAY LIMITS. The forests share a horizontal display range of -3.5 to +3.5
+for Hedges' g (local_forest in _f6common.py). The 95% confidence interval of
+the male-only SH-WT comparison for fMRI endpoint 4
+(somatosensory-to-striatal connectivity) extends to about -4.4503 and is
+truncated at -3.5 in the drawing; its point estimate lies within the
+plotting limits. The radar spans standardized values from -2.4 to +1.5
+(local_radar), and values outside that range are drawn at the nearest
+boundary: the lower edge of the SH standard-error band on behavioral
+endpoint 4 (cagemate correlation) reaches about -2.423. Only the lower edge
+of that shaded band is affected; the group means remain within the
+displayed range. The
+complete values are retained in the computed statistics.
 
 OUTPUT. The per-endpoint sample sizes, effect sizes and q values for all
 three contrasts are printed and written to
@@ -40,7 +68,8 @@ def _run_prereq(sub):
     import subprocess, sys, os
     d = os.path.dirname(os.path.abspath(__file__))
     need = [f"marm_{dom}_all.mat" for dom in ("beh", "soc", "cog", "fmri")]
-    if all(os.path.exists(os.path.join(d, sub, f)) for f in need):
+    data = os.path.join(d, "..", "..", "data", "edfig10", sub)
+    if all(os.path.exists(os.path.join(data, f)) for f in need):
         return
     subprocess.run([sys.executable, "_build_subsets.py"], cwd=d, check=False,
                    capture_output=True)
@@ -54,7 +83,7 @@ import _f6common as F                                    # noqa
 from _f6common import (DOMS, local_build, local_radar, local_forest, local_sigstrip,    # noqa
                        local_contrast, compute_perm_p, local_combined_eta, local_scurve, local_vbox)
 
-DATA = os.path.join(HERE, "data_male")
+DATA = os.path.join(HERE, "..", "..", "data", "edfig10", "data_male")
 OUT = central_output_dir(HERE)
 NPERM = 20000
 CV_SEED = 30          # 5-fold cross-validation split; fixes the reported AUROC
@@ -72,7 +101,7 @@ fig.legend(h, ["WT male","SH male","GT male"], loc="lower center",
            bbox_to_anchor=(0.145,0.0), frameon=False, fontsize=7, ncol=3, handlelength=1.4)
 
 forests = [("shwt","SH - WT","b"), ("gtwt","GT - WT","c"), ("gtsh","GT - SH","d")]
-x0 = 0.30; fw = 0.088; strip = 0.014; gap = 0.052
+x0 = 0.30; fw = 0.088; strip = 0.025; gap = 0.041
 allrows = {}
 for k,(which,ttl,letter) in enumerate(forests):
     xf = x0 + k*(fw+strip+gap)
@@ -99,7 +128,10 @@ for i,ep in enumerate(S_t):
     row=[ep.name,int(nWT),int(nSH),int(nGT)]; line=f"  {ep.name:<6} n={nWT}/{nSH}/{nGT} "
     for which in ["shwt","gtwt","gtsh"]:
         g,_,ci=local_contrast(ep,which); p,q=allrows[which]
-        row+=[round(g,3),round(float(p[i]),4),round(float(q[i]),4)]
+        p_csv = round(float(p[i]), 4)
+        if p_csv == 0 and p[i] > 0:
+            p_csv = f"{p[i]:.10f}"
+        row += [round(g, 3), p_csv, round(float(q[i]), 4)]
         line+=f" | {which}: g={g:+.2f} q={q[i]:.3g}"
     print(line); rows.append(row)
 print(f"\n  combined ridge AUROC (WT-male vs SH-male) = {au:.3f}   [GT-male projected]")

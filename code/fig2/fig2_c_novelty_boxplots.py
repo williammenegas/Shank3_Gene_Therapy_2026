@@ -3,9 +3,12 @@ Figure 2, panel c: time spent near a stimulus, and the novel-minus-control
 contrast. Two box-and-scatter plots, groups WT / SH / GT.
 
   1. Time near control (%): the fraction of session time each animal spent
-     near the control stimulus. y limits [0, 0.8].
+     near the control stimulus. The input stores fractions. The first plot
+     displays percentages on a 0 to 80% axis. For each animal pool finite
+     distances over control recordings, count samples below 200 and divide
+     by the number strictly below or above 200. No ground filter applies.
 
-  2. % time (novel - control): for each of two stimulus pairs
+  2. Fractional difference (novel - control): for each of two stimulus pairs
      (object minus treat, face minus box) the script subtracts the matched
      control value from the novel value per animal, then averages the two
      differences per animal. y limits [-0.3, 0.1].
@@ -71,11 +74,11 @@ def main(data_dir=DATA, out_dir=HERE):
     figs = []
 
     fig1, ax1 = gt_boxscatter_figure(STY)
-    gt_colorboxplot(ax1, [wt_control, sh_control, gt_control], STY, rng=rng)
+    gt_colorboxplot(ax1, [100 * x for x in (wt_control, sh_control, gt_control)], STY, rng=rng)
     ax1.set_xticks([1, 2, 3])
     ax1.set_xticklabels(["WT", "SH", "GT"])
     ax1.set_xlim(0.5, 3.5)
-    ax1.set_ylim(0, 0.8)
+    ax1.set_ylim(0, 80)
     ax1.set_ylabel("Time near control (%)", fontname=STY.font.name, fontsize=STY.font.lab)
     gt_boxsig(ax1, STY)          # three-group test; must follow set_ylim
     gt_axes(ax1, STY)
@@ -98,10 +101,11 @@ def main(data_dir=DATA, out_dir=HERE):
     gt_saveFig(fig2, "fig2_c_novelty_boxplots_p2", out_dir)
     figs.append(fig2)
 
-    print(f"time near control:  n = {wt_control.size}/{sh_control.size}/{gt_control.size}, "
-          f"means = {np.nanmean(wt_control):.4f}/{np.nanmean(sh_control):.4f}/{np.nanmean(gt_control):.4f}")
-    print(f"novel-control:      n = {wt_collect.size}/{sh_collect.size}/{gt_collect.size}, "
-          f"means = {np.nanmean(wt_collect):.4f}/{np.nanmean(sh_collect):.4f}/{np.nanmean(gt_collect):.4f}")
+    for label, values in (("time near control", (wt_control, sh_control, gt_control)),
+                          ("novel-control", (wt_collect, sh_collect, gt_collect))):
+        counts = "/".join(str(np.isfinite(x).sum()) for x in values)
+        means = "/".join(f"{np.nanmean(x):.4f}" for x in values)
+        print(f"{label}: n = {counts}, means (fractions) = {means}")
 
     return figs
 

@@ -49,8 +49,7 @@ def main(data_dir=DATA, out_dir=HERE):
     gt_figStyle(fig, STY)
     gt_saveFig(fig, "fig3_c_window_time", out_dir)
 
-    print(f"n = {r1.size}/{r2.size}/{r3.size}, "
-          f"means = {np.nanmean(r1):.4f}/{np.nanmean(r2):.4f}/{np.nanmean(r3):.4f}")
+    print(f"means = {np.nanmean(r1):.4f}/{np.nanmean(r2):.4f}/{np.nanmean(r3):.4f}")
 
     return fig
 

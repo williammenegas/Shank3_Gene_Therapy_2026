@@ -1,8 +1,9 @@
 """Extended Data Figure 8, panel c: head motion and physiology during fMRI.
 
-Four plots documenting that the functional runs were acquired under stable
-conditions: two example framewise-displacement traces showing the exclusion
-criterion, and the heart rate and oxygen saturation of every animal scanned.
+Two example framewise-displacement traces illustrate the motion exclusion
+criterion. Heart rate and oxygen saturation were collected during fMRI for
+23 of the 26 animals scanned. The physiology plots include all 23 animals
+with these measurements.
 
 Data. data/edfig8:
 

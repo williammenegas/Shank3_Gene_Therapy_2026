@@ -216,7 +216,8 @@ def main(data_dir=DATA, out_dir=HERE):
 
     print(f"\nSpoke ranges ({RANGE_MODE} {P_LO}-{P_HI}) - put these in the caption:")
     for k in range(nS):
-        print(f"  {names[k]:<13} {units[k]:<11} {lo[k]:.3g} to {hi[k]:.3g}")
+        unit = "Distance (mm)" if names[k] == "Locomotion" else units[k]
+        print(f"  {names[k]:<13} {unit:<11} {lo[k]:.3g} to {hi[k]:.3g}")
 
     gt_figStyle(fig, STY)
     gt_saveFig(fig, "fig1_b_radar", out_dir)

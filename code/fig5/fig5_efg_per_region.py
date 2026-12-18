@@ -19,7 +19,9 @@ zero. Each region carries an unfilled box in the group color (median,
 quartiles, whiskers at 1.5*IQR, outliers not drawn separately), jittered
 individual animals spread uniformly over +/- JITTER (0.22), and a filled mean
 marker. The y limits are fixed at [-0.1, 0.6] in all three panels so that the
-groups can be compared directly.
+groups can be compared directly. In panel f, the lower limit clips one SH
+parietal connectivity difference below −0.1. The full value is included in
+the calculations.
 
 No statistical test is drawn in these panels; the corresponding group
 comparisons are in panels b and d.

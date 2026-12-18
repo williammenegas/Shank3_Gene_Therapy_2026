@@ -1,18 +1,15 @@
-"""Extended Data Figure 3, panel g: de novo variants absent from both parents.
+"""Extended Data Figure 3g. Founder genotypes differing from all sampled relatives.
 
-Every variant called in a founder and in neither of its parents, drawn as a
-tick at its genomic position on its chromosome. The two founders share each
-chromosome row and are told apart by color, so the panel shows both the
-genome-wide spread of the calls and how the two founders compare.
+We keep a GATK row if the founder's genotype differs from every sampled
+relative's genotype. We ignore allele order and phase and include both
+homozygous and heterozygous calls.
 
-Data. data/edfig3, which the off-target panels own:
+For Kelle, comparison with both parents (Zoroark and 17-B121) yields
+9,530 records. For Spock, comparison with the father (Zoroark) and
+maternal grandparents (Miles and Tildy) yields 5,277 records.
 
-  * Founder_K_variants.txt: 9,530 variants
-  * Founder_S_variants.txt: 5,277 variants
-
-Both are tab separated with a CHROM accession and a 0-based POS0, among the
-per-sample genotype columns this panel does not read. The counts above are
-the file lengths less their header, and are the ones quoted in the legend.
+Each tick represents one retained GATK row. Ticks overlap when records
+share the same chromosome and start position (CHROM, POS0).
 
 Chromosomes. The assembly names its sequences NC_133502.1 upward rather than
 by chromosome, so the script maps the accessions to 1-22, X and Y in
@@ -33,11 +30,11 @@ No statistical test is applied; the panel is a census of the calls.
 import os
 import sys
 import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from edfig3._common import read_records  # noqa: E402
 from gtstyle import gt_init, gt_axes, gt_figStyle, gt_saveFig  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -68,8 +65,7 @@ def main(data_dir=DATA, out_dir=HERE):
 
     frames = {}
     for name, fname in FOUNDERS:
-        frames[name] = pd.read_csv(os.path.join(data_dir, fname), sep="\t",
-                                   usecols=["CHROM", "POS0"])
+        frames[name] = read_records(data_dir, fname)
     acc = _accession_order(frames.values())
     if len(acc) != len(CHROM_LABELS):
         raise ValueError(f"expected {len(CHROM_LABELS)} sequences, found {len(acc)}")
@@ -81,7 +77,7 @@ def main(data_dir=DATA, out_dir=HERE):
     fig = plt.figure(figsize=(FW, FH), facecolor="w")
     ax = fig.add_axes([ML / FW, MB / FH, AX_W / FW, AX_H / FH])
 
-    print("De novo variants absent from parents")
+    print("Genotypes differing from sampled relatives")
     for (name, _), color in zip(FOUNDERS, (C_K, C_S)):
         d = frames[name]
         rows = d["CHROM"].map(row_of).to_numpy()
@@ -92,7 +88,7 @@ def main(data_dir=DATA, out_dir=HERE):
         segs[:, 0, 1] = rows - TICK_HALF
         segs[:, 1, 1] = rows + TICK_HALF
         ax.add_collection(LineCollection(segs, colors=[color], linewidths=0.35))
-        print(f"  {name:10} {xmb.size:6,} variants over {d['CHROM'].nunique()} sequences")
+        print(f"  {name:10} {xmb.size:6,} records over {d['CHROM'].nunique()} sequences")
 
     ax.set_xlim(0, X_MAX_MB)
     ax.set_ylim(len(acc) - 0.5, -0.5)          # chromosome 1 at the top
@@ -101,12 +97,12 @@ def main(data_dir=DATA, out_dir=HERE):
     ax.set_xticks([0, 50, 100, 150, 200])
     ax.set_xlabel("Position (Mb)", fontname=STY.font.name, fontsize=STY.font.lab)
     ax.set_ylabel("Chromosome", fontname=STY.font.name, fontsize=STY.font.lab)
-    ax.set_title("De novo variants absent from parents",
+    ax.set_title("Genotypes differing from sampled relatives",
                  fontname=STY.font.name, fontsize=STY.font.title)
     gt_axes(ax, STY, matlab_ticks=False)
 
     handles = [ax.plot(np.nan, np.nan, "-", color=c, lw=2)[0] for c in (C_K, C_S)]
-    labels = [f"{name} ({frames[name].shape[0]:,} novel alleles)"
+    labels = [f"{name} ({frames[name].shape[0]:,} records)"
               for name, _ in FOUNDERS]
     ax.legend(handles, labels, frameon=False, fontsize=STY.font.leg,
               loc="lower right", handlelength=1.2)

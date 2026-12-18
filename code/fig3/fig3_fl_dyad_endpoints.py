@@ -4,16 +4,33 @@ Figure 3, panels f and l, with the dyad as the unit of analysis.
 Two box-and-scatter plots, groups WT / SH / GT, in the style of the other
 Figure 3 box panels:
 
-  f  Inter-animal similarity (%), 100 times 1 minus the velocity-similarity
-     measure. y limits [40, 100], as in the published panel and in the
+  f  Inter-animal similarity (%), 100 × (1 − f1), where f1 is the absolute
+     difference between the partners’ relative-velocity shares. y limits [40, 100], as in the published panel and in the
      matching Extended Data Fig. 6f.
 
   l  Call probability (%). y limits [30, 80].
 
-Both cagemates of a WT dyad carry the same value, so the script collapses WT
-values to one per dyad with np.unique; an SH or GT dyad contributes its
-mutant animal once. Each plot shows the box (median, quartiles and whiskers)
-with a jittered scatter over it.
+For panel l, the original audio was sampled at 48,000 Hz. The binary
+trace derived from the spectrogram starts at the synchronization clap.
+Use its stored sample_rate_hz (approximately 274.2387 Hz) for timing.
+A call requires five consecutive positive samples. Successive retained
+starts must be at least 69 samples apart. Call probability is the
+percentage of intervals between these starts lasting at most 2.5 s.
+
+Each recording has a weight of floor(n_samples / 82272) - 1. A minimum
+weight of five requires six complete five-minute blocks (about 30 min).
+Use the entire qualifying trace, including the last five minutes and any
+partial block. Average recording percentages within each pair using
+these weights.
+
+The lower ID represents a measured WT pair (15 for velocity, 12 for calls).
+Partners come from the red and blue recording IDs in WT_PAIRS.
+Different dyads can independently produce identical numerical values.
+Each eligible dyad contributes one observation, regardless of whether
+its measured value is identical to that of another dyad.
+Mixed pairs contribute the SH or GT member,
+including the correctly identified social trials of SH 117. Each plot shows
+a box with a jittered scatter over it.
 
 Statistics: Levene's test for equal variance, then one-way ANOVA with
 Tukey-Kramer post-hoc, or Welch's ANOVA with Games-Howell where equal
@@ -28,17 +45,16 @@ Outputs: fig3_f_velocity_bias, fig3_l_call_probability
 import os, sys, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from gtstyle import *  # noqa
+from _f6common import WT_PAIRS, dyad_values
 HERE=os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "data", "fig3", "fig3_fl_dyad_endpoints")
 OUT = central_output_dir(HERE)
 
-def nn(x): x=np.asarray(x,float).ravel(); return x[~np.isnan(x)]
-
 def panel(name, matfile, keys, transform, ylabel, ylim, title):
     STY=gt_init(); rng=np.random.default_rng(1)
     S=load_struct(os.path.join(DATA,matfile))
-    wt=transform(nn(getattr(S,keys[0]))); sh=transform(nn(getattr(S,keys[1]))); gt=transform(nn(getattr(S,keys[2])))
-    wt=np.unique(wt)                       # one value per WT dyad, not per animal
+    groups = dyad_values(*(getattr(S, k) for k in keys), pairs=WT_PAIRS)
+    wt, sh, gt = (transform(values) for values in groups)
     fig,ax=gt_boxscatter_figure(STY)
     gt_colorboxplot(ax,[wt,sh,gt],STY,rng=rng)
     ax.set_xticks([1,2,3]); ax.set_xticklabels(["WT","SH","GT"]); ax.set_xlim(0.5,3.5); ax.set_ylim(*ylim)

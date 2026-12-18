@@ -2,7 +2,9 @@
 Figure 1, panel m: cortex, synaptic protein levels by western blot.
 
 Seven synaptic proteins on the x axis. For each protein, the script plots SH
-and GT relative expression, normalized to WT = 1.0 (dotted reference line).
+and GT expression relative to WT. The dotted line at 1 marks the WT reference.
+The normalization method can yield individual WT ratios slightly above 1,
+such as 1.02. The statistical tests use the measured WT ratios.
 Light gray lines connect the SH and GT lanes collected on the same gel set.
 Bold markers are the mean with s.e.m. whiskers.
 
@@ -13,13 +15,12 @@ preparation): n = 4 sets for cortex. Those gel-set means are tested with a
 one-way repeated-measures ANOVA across the three groups, followed by paired
 t-tests on the same gel-set means with Holm adjustment across the three
 pairs. Significance labels use the house scale: * p < 0.05, ** p < 0.01,
-*** p < 0.001, the literal '0.05' for p in [0.050, 0.060), and 'n/s'
+*** p < 0.001, two significant digits for p in [0.050, 0.060), and 'n/s'
 otherwise.
 
-The data file is named for an earlier panel lettering: cortex data are in
-panel_n_cortex_western.mat and striatum data in panel_m_striatum_western.mat,
-while the published panels are m = cortex and n = striatum. The panel letter
-does not follow from the file name.
+Fig. 1m uses the cortex measurements in `panel_n_cortex_western.mat`. Fig. 1n
+uses the striatum measurements in `panel_m_striatum_western.mat`. The panel
+letters in the filenames differ from those in the paper.
 
 Data: panel_n_cortex_western.mat
 """

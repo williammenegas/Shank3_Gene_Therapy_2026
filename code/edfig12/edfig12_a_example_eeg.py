@@ -89,7 +89,7 @@ def main(out_dir=HERE, show=False):
     ax1.plot(t, eeg, "-", color=(0.1, 0.1, 0.1), lw=0.35, rasterized=True, zorder=2)
     ax1.set_ylim(*ylim)
     ax1.set_ylabel("Amplitude (uV)")
-    ax1.set_title("EEG1 - Raw Trace with Gamma (30-50 Hz) Power Shading",
+    ax1.set_title("EEG - Raw Trace with Gamma (30-50 Hz) Power Shading",
                   fontweight="bold")
     ax1.tick_params(labelbottom=False)
     for s in ("top", "right"):

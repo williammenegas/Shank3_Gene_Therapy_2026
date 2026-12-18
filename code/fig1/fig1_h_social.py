@@ -1,6 +1,9 @@
 """
-Figure 1, panel h: social state, fraction of session time spent in the social
-state.
+Figure 1, panel h. Time spent in the social state.
+
+The scored session is the first 5 minutes (300 seconds) of each video,
+regardless of recording length. The plotted percentage is the share of
+that interval spent in the social state.
 
 Groups: WT, SH (Shank3 mutant + AAV-GFP), GT (Shank3 mutant + AAV-miniSHANK3),
 all from the high-dose batch. n = 15 / 19 / 12. Bars are group means with
@@ -49,7 +52,7 @@ def main(data_dir=DATA, out_dir=HERE):
     gnames = ["WT", "SH", "GT"]
 
     # Data, in WT / SH / GT order, with missing values removed.
-    # Stored as a fraction of the session; the published axis is per cent.
+    # Convert the social state fraction for the first 300 seconds to percent.
     G = [100.0 * np.asarray(v, dtype=float).ravel() for v in (S.wt, S.sh, S.gt)]
     G = [v[~np.isnan(v)] for v in G]
 

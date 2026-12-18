@@ -15,12 +15,11 @@ no single number is right for every tissue.
 
 Data. data/fig6/fig6_g_virus_density/summary_by_animal.csv, the
 per-animal rollup of the mixed-model in-situ analysis. One row per tissue,
-condition and animal, with n_cells, n_positive and pct_positive; this panel
-reads pct_positive and aggregates to the animal level, which is the level the
-rows are already at. Where an animal contributed more than one section the
-rollup has already pooled them, recorded in its n_sections column. The file
-also carries the brain rows that panel e reads.
-
+condition and animal. The totals n_cells and n_positive sum all sections.
+A cell is positive if dot_count > 0. pct_positive averages section percentages
+equally, rounding each percentage and the final mean to three decimal places
+with Python round. No cells are excluded by field-of-view flags. The separate
+pct_positive_pooled column weights by cell count and is not plotted.
 Display. Tissues sit at integer x, the uninjected group offset to x - 0.20
 and the injected group to x + 0.20, drawn exactly as in panel e: the injected
 group a solid bar at its mean, the uninjected group a short rule at its mean,

@@ -10,21 +10,26 @@ fractional social state, rotarod) are z-scored, grouped by single-linkage
 clustering on |r| at THRESH, averaged within cluster, z-scored again, and fed
 to an L2-penalized logistic regression (penalty LAMBDA, intercept
 unpenalized) trained to discriminate WT from SH. Out-of-fold predictions come
-from NFOLD-fold stratified cross-validation. Animals missing a construct are
+from NFOLD-fold stratified cross-validation. Within each fold, we estimate
+both sets of means and standard deviations and define the clusters using
+only the WT and SH training animals. We apply those transformations to
+the held-out animals and GT animals. Animals missing a construct are
 scored by the available-case linear predictor, which rescales the observed
 weights to the total weight, so no animal is dropped. Within this batch the
 fractional social state has missing values (11 / 26 WT, 10 / 29 SH,
-7 / 19 GT), and rotarod is missing for SH 218-221 (set to NaN in v18: their
-values duplicated those of SH 214-217).
+7 / 19 GT). Rotarod measurements for SH 218–221 were set to NaN because their
+recorded values were accidentally overwritten by those of SH 214–217 in a
+copy-paste error.
 
-  a  Group separation on the link scale, bar plus beeswarm. eta = 0 is the
-     decision boundary P = 0.5, not a zero quantity, so the bar encodes the
-     mean as an edge. Group differences are two-sided Mann-Whitney U tests
-     on the three pairs.
+  a  Group separation on the link scale, bar plus beeswarm. We fit the
+     preprocessing and model on all WT and SH animals to score all three
+     groups. The bar edge shows the mean. The decision boundary at eta = 0
+     corresponds to P = 0.5. Group differences are two-sided Mann-Whitney
+     U tests on the three pairs.
 
   b  Pairwise correlation between constructs, lower triangle, on complete
-     pairs. Color ramps white to black over r = 0 to 0.80, the clustering
-     threshold, so the panel shows directly that no pair merges. All
+     pairs across all three groups. These correlations are descriptive.
+     Color ramps white to black over r = 0 to 0.80. All
      correlations are positive, hence a sequential rather than a diverging
      ramp. The diagonal is exactly 1 and clamps to black.
 
@@ -36,7 +41,7 @@ values duplicated those of SH 214-217).
      right singular vector of the residual), i.e. the variation the model
      discards. eta here is the cross-validated value, as in panel c.
 
-GT animals appear in sub-panel a only; sub-panels c and d characterise the
+GT animals contribute to sub-panels a and b. Sub-panels c and d characterise the
 WT versus SH classifier the model was trained on. Batch is confounded with
 dose in this experiment, so no dose comparison is made.
 
@@ -46,14 +51,13 @@ supplies average ranks for ties. Fill colors are pre-blended toward white
 with gt_ablend because EPS carries no transparency and a true alpha would
 force the panel to rasterize.
 
-Cross-validation fold assignment is drawn from NumPy's Mersenne Twister
-(RNG_SEED). The original implementation's `rng`/`randperm` consume their
-stream differently, so fold membership, and hence the out-of-fold AUROC, the
-ROC curve in c and the cross-validated eta in d, are close to but not
-bit-identical with it. NPERM is retained as a named constant for parity with
-that implementation; the permutation-based construct importance and the
-univariate per-assay fits it controls are not read by any sub-panel and are
-not computed here.
+Cross-validation folds are assigned using NumPy's Mersenne Twister with a
+fixed random seed (RNG_SEED = 0). Fold assignments can differ between random
+number generators, resulting in small differences in the out-of-fold AUROC,
+ROC curve and cross-validated eta.
+
+The permutation count (NPERM) is unused because none of these panels requires
+permutation-based construct importance or univariate per-assay fits.
 
 Data: panel_modelA_fourpanel.mat
 """
@@ -76,7 +80,7 @@ DATA = os.path.join(HERE, "..", "..", "data", "fig1", "fig1_c_classifier")
 THRESH = 0.80        # |r| above which two constructs join the same cluster
 LAMBDA = 5.0         # L2 penalty on the logistic weights (intercept unpenalized)
 NFOLD = 5            # stratified cross-validation folds
-NPERM = 200          # permutation count constant, retained for parity; unused here
+NPERM = 200          # permutation count, unused by these panels
 RNG_SEED = 0         # seeds the fold assignment
 
 USE_A = ["Locomotion", "Rearing", "Zero maze", "FracSocial", "Rotarod"]
@@ -95,10 +99,11 @@ def _pstar(p):
     return gt_pstar(p)
 
 
-def _zscore(X):
-    m = np.nanmean(X, axis=0)
-    s = np.nanstd(X, axis=0, ddof=1)
-    s = np.where(s < 1e-9, 1.0, s)
+def _zscore(X, train):
+    """Apply the training animals' location and scale to every row."""
+    m = np.nanmean(X[train], axis=0)
+    s = np.nanstd(X[train], axis=0, ddof=1)
+    s = np.where(np.isfinite(s) & (s >= 1e-9), s, 1.0)
     return (X - m) / s
 
 
@@ -295,20 +300,11 @@ def _kde(v, xs):
     return d / (n * h * math.sqrt(2 * math.pi))
 
 
-def _fit_ridge(X, assays, level, use_assays, drop_level, thresh, lam, nfold, rng):
-    """Fit the classifier for one construct set: z-score, cluster, average
-    within cluster, z-score again, then cross-validated and full-sample
-    L2-penalized logistic fits, plus the scores for the held-out group."""
-    keep = [assays.index(a) for a in use_assays]
-    Xs = X[:, keep]
-    anms = [assays[k] for k in keep]
-
-    Zs = _zscore(Xs)
-    Cmat = _nancorr(Zs)
-    clust = _cluster(np.abs(Cmat), thresh)
-    nC = len(clust)
-
-    IDX = np.full((Zs.shape[0], nC), np.nan)
+def _constructs(Xs, train, thresh):
+    """Fit scaling and clustering on train, then transform all animals."""
+    Zs = _zscore(Xs, train)
+    clust = _cluster(np.abs(_nancorr(Zs[train])), thresh)
+    IDX = np.full((Zs.shape[0], len(clust)), np.nan)
     with warnings.catch_warnings():
         # An animal missing every construct in a cluster gives an all-NaN
         # row, which correctly yields NaN for that cluster; the resulting
@@ -316,36 +312,45 @@ def _fit_ridge(X, assays, level, use_assays, drop_level, thresh, lam, nfold, rng
         warnings.simplefilter("ignore", category=RuntimeWarning)
         for c, members in enumerate(clust):
             IDX[:, c] = np.nanmean(Zs[:, members], axis=1)
-    IDX = _zscore(IDX)
-    obsIDX = ~np.isnan(IDX)
+    return Zs, _zscore(IDX, train)
 
-    haveAny = obsIDX.any(axis=1)
+
+def _fit_ridge(X, assays, level, use_assays, drop_level, thresh, lam, nfold, rng):
+    """Fit each fold independently, then fit the full WT versus SH model."""
+    keep = [assays.index(a) for a in use_assays]
+    Xs = X[:, keep]
+    anms = [assays[k] for k in keep]
+    usable = np.any(~np.isnan(Xs), axis=1)
     if drop_level > 0:
-        usable = haveAny & (level != drop_level)
-    else:
-        usable = haveAny
-
+        usable &= level != drop_level
     istr = usable & ((level == 1) | (level == 2))
-    Xtr = IDX[istr, :]
-    Otr = obsIDX[istr, :]
+    isgt = usable & (level == 4)
     ytr = (level[istr] == 1).astype(float)
-    Xfit = Xtr.copy()
-    Xfit[np.isnan(Xfit)] = 0
-
     folds = _stratified_folds(ytr, nfold, rng)
     oof = np.full(ytr.shape, np.nan)
     etaOof = np.full(ytr.shape, np.nan)
+    pg = np.zeros(isgt.sum())
     Wfold = []
     for f in range(nfold):
         te = folds == f
-        tr = ~te
-        w, b = _ridge_logit(Xfit[tr, :], ytr[tr], lam)
-        etaOof[te] = _eta_avail(w, b, Xtr[te, :], Otr[te, :])
+        train = istr.copy()
+        train[istr] = ~te
+        _, idx = _constructs(Xs, train, thresh)
+        w, b = _ridge_logit(np.nan_to_num(idx[train]), ytr[~te], lam)
+        held = idx[istr][te]
+        etaOof[te] = _eta_avail(w, b, held, ~np.isnan(held))
         oof[te] = _sigmoid(etaOof[te])
+        gt = idx[isgt]
+        pg += _sigmoid(_eta_avail(w, b, gt, ~np.isnan(gt)))
         Wfold.append((w, b))
     auroc = _auroc(ytr, oof)
 
-    wFull, bFull = _ridge_logit(Xfit, ytr, lam)
+    Zs, IDX = _constructs(Xs, istr, thresh)
+    nC = IDX.shape[1]
+    obsIDX = ~np.isnan(IDX)
+    Xtr = IDX[istr, :]
+    Otr = obsIDX[istr, :]
+    wFull, bFull = _ridge_logit(np.nan_to_num(Xtr), ytr, lam)
     eta_tr = _eta_avail(wFull, bFull, Xtr, Otr)
 
     R = dict(anms=anms, nAssay=len(anms), nC=nC, Zs=Zs, IDX=IDX, obsIDX=obsIDX,
@@ -355,24 +360,9 @@ def _fit_ridge(X, assays, level, use_assays, drop_level, thresh, lam, nfold, rng
              pWT=oof[ytr == 1], pSH=oof[ytr == 0])
 
     R["pGL"] = np.array([]); R["eGL"] = np.array([]); R["mGL"] = np.array([])
-    R["pGH"] = np.array([]); R["eGH"] = np.array([]); R["mGH"] = np.array([])
-    for g in (4,):   # GT is the only non-training level present in this batch
-        m = usable & (level == g)
-        if not m.any():
-            continue
-        Xg = IDX[m, :]
-        Og = obsIDX[m, :]
-        pg = np.zeros(int(m.sum()))
-        for f in range(nfold):
-            w, b = Wfold[f]
-            pg = pg + _sigmoid(_eta_avail(w, b, Xg, Og))
-        pg = pg / nfold
-        eg = _eta_avail(wFull, bFull, Xg, Og)
-        mg = ~Og.all(axis=1)
-        if g == 3:
-            R["pGL"], R["eGL"], R["mGL"] = pg, eg, mg
-        else:
-            R["pGH"], R["eGH"], R["mGH"] = pg, eg, mg
+    R["pGH"] = pg / nfold
+    R["eGH"] = _eta_avail(wFull, bFull, IDX[isgt], obsIDX[isgt])
+    R["mGH"] = ~obsIDX[isgt].all(axis=1)
 
     R["p_gh_sh"] = _ranksum_safe(R["pGH"], R["pSH"])
     R["p_gh_wt"] = _ranksum_safe(R["pGH"], R["pWT"])
@@ -423,7 +413,7 @@ def _eta_group_plot(ax, R, cmean, cscat, bar_w, swarm_w, pt_size, bar_lw, se_lw,
 
     rng_ = topAll - botAll
     step = 0.09 * rng_
-    h = 0.05 * rng_
+    h = 0.025 * rng_
     y1 = topAll + step
     gt_drawSig(ax, 1, 2, y1, h, _pstar(p12), STY)
     gt_drawSig(ax, 2, 3, y1, h, _pstar(p23), STY)
@@ -529,9 +519,10 @@ def _disc_proj(ax, R, cmean, STY):
 
     acc = np.mean((eta > 0) == (R["ytr"].ravel() == 1))
     au = _auroc(R["ytr"], _sigmoid(eta))
-    ax.text(xl[0] + 0.15, yl[1] - 0.15,
+    ax.text(0.98, 0.98,
             f"{eta.size} animals | {acc * 100:.0f}% correct | AUROC {au:.3f}",
-            fontsize=STY.font.n, color=(0.25, 0.25, 0.25), va="top")
+            transform=ax.transAxes, ha="right", va="top",
+            fontsize=STY.font.n, color=(0.25, 0.25, 0.25))
 
     ax.set_xlim(*xl)
     ax.set_ylim(*yl)
@@ -613,9 +604,8 @@ def main(data_dir=DATA, out_dir=HERE):
           f"SH-GTHD p={_pstar(p23)} ({p23:.3g})  WT-GTHD p={_pstar(p13)} ({p13:.3g})")
     print(f"  posterior p(WT): GT-HD vs SH p={A['p_gh_sh']:.3g}  "
           f"GT-HD vs WT p={A['p_gh_wt']:.3g}")
-    print("  NOTE: cross-validation folds use a NumPy RNG stream, not MATLAB's, "
-          "so exact fold membership (and hence AUROC/eta_oof) will not be "
-          "bit-identical to the MATLAB run -- see module docstring.")
+    print("  Cross-validation folds were assigned using NumPy with a fixed "
+          f"random seed of {RNG_SEED}.")
 
     gt_saveFig(fig, "fig1_c_classifier", out_dir)
     return fig

@@ -1,18 +1,27 @@
-"""Extended Data Figure 6, panel c: time at the window, WT/SH/GT.
+"""Extended Data Figure 6, panel c. Head direction bias during the first
+20 minutes in the WT, SH and GT groups.
 
-Data: `init_biases.mat`, variables `bias_wt_init`, `bias_sh_init` and
-`bias_gt_init`, per-animal vectors of 1000 slots, plotted without transform.
+The toward and away fractions measure the proportions of frames in which
+the absolute head angle relative to the social window was below 60° or
+above 120°, respectively. Head direction bias is plotted as a percentage.
+
+    100 × (toward fraction − away fraction) / (toward fraction + away fraction)
+
+The file `init_biases.mat` stores the per-animal bias values in three
+1,000-slot vectors (`bias_wt_init`, `bias_sh_init` and `bias_gt_init`).
+The script multiplies the stored bias values by 100 for plotting.
 
 Plot: box and density-jittered scatter, one group per x position (WT, SH, GT),
 figure size 1.821 x 2.000 in. Boxes show the median and quartiles, and
 whiskers extend to the most extreme value within 0.75 x IQR of the box edge.
-The y axis is fixed to [-0.2, 0.8].
+The y-axis limits are −20% to 80%. The lower limit clips one WT bias
+value below −20%. The full value is included in the calculations.
 
 Statistics: the three-group comparison drawn by gt_boxsig, i.e. a one-way
 ANOVA (Welch's ANOVA when Levene's test rejects equal variance) with
 Tukey-Kramer (or Games-Howell) post-hoc contrasts. Pairwise brackets appear
 only when the omnibus test is significant; otherwise the panel is annotated
-'ANOVA n/s'. The script prints counts and group means at run time.
+'ANOVA n/s'. The script prints group means at run time.
 
 The scatter jitter is unseeded, so the horizontal offsets of individual points
 differ between runs.
@@ -51,8 +60,7 @@ def main(data_dir=DATA, out_dir=HERE):
     gt_figStyle(fig, STY)
     gt_saveFig(fig, "edfig6_c_window_time", out_dir)
 
-    print(f"n = {r1.size}/{r2.size}/{r3.size}, "
-          f"means = {np.nanmean(r1):.4f}/{np.nanmean(r2):.4f}/{np.nanmean(r3):.4f}")
+    print(f"means = {np.nanmean(r1):.4f}/{np.nanmean(r2):.4f}/{np.nanmean(r3):.4f}")
 
     return fig
 

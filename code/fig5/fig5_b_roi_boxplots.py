@@ -10,6 +10,11 @@ Data. This script produces two figures, one per region of interest:
   - Frontostriatal: fields wt_collect / sh_collect / gt_collect of
     horizontal_data_frontostriatal.mat.
 Each value is one animal's normalized global connectivity in that region.
+For horizontal slices 29-33, fold the 80 by 60 voxel grid by averaging
+paired columns around column 29 (one-based), retaining missing pairs.
+Multiply by each region mask, average the finite products over the full
+slice including zeros, sum the five means and divide by the region's
+total pixel count. The figure displays 100 times this value.
 
 Display. One box per group (median, quartiles, whiskers at 0.75*IQR) with
 jittered individual animals, drawn by the shared gt_colorboxplot helper. Both
@@ -64,8 +69,7 @@ def _one_roi(name, fname, kwt, ksh, kgt, title, data_dir, out_dir, STY):
     gt_figStyle(fig, STY)
     gt_saveFig(fig, f"fig5_b_roi_boxplots_{name}", out_dir)
 
-    print(f"{title}: n = {r1.size}/{r2.size}/{r3.size}, "
-          f"means = {np.nanmean(r1):.6g}/{np.nanmean(r2):.6g}/{np.nanmean(r3):.6g}")
+    print(f"{title}: means = {np.nanmean(r1):.6g}/{np.nanmean(r2):.6g}/{np.nanmean(r3):.6g}")
     return fig
 
 

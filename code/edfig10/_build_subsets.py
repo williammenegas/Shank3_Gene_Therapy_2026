@@ -1,12 +1,13 @@
-"""
-_build_subsets.py -- write two endpoint datasets keyed by animal sex. Not a
-panel; run before the panels that read them.
+"""ED Fig. 10a,b. Prepare the sex-specific endpoint tables.
 
-Row i of every endpoint array is the animal whose unique identifier is i + 1.
-Sex is read from animal_lines.csv, which codes 0 as female and 1 as male,
-for animals of any genotype. Values are already z-scored to the wild-type
-distribution within each condition.
+We rebuilt the two subsets after recalculating the cognitive endpoints
+from the corrected touchscreen data. The subsets retain the WT mean and
+sample standard deviation used for each condition in the full dataset.
 
+Row i corresponds to animal ID i + 1. In animal_lines.csv, sex is coded
+as 0 for female and 1 for male. Run this script before plotting.
+
+Both are written to data/edfig10/:
   data_mf/    wild-type males in the "wt" slot, wild-type females in the "sh"
               slot, "gt" empty: a two-group comparison of sex within wild
               type.
@@ -44,7 +45,7 @@ def build(dataset, slot_rule):
     entry copies the rows of the source group whose sex matches into the
     destination slot, leaving every other row NaN. Returns the per-domain
     animal counts of each slot in the test condition."""
-    out_dir = os.path.join(HERE, dataset); os.makedirs(out_dir, exist_ok=True)
+    out_dir = os.path.join(HERE, "..", "..", "data", "edfig10", dataset); os.makedirs(out_dir, exist_ok=True)
     counts = {}
     for dom in DOMS:
         M = sio.loadmat(os.path.join(SRC, f"marm_{dom}_all.mat")); out = {}

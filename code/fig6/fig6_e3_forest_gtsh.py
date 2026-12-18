@@ -1,5 +1,4 @@
-"""
-fig6_e3_forest_gtsh.py
+"""fig6_e3_forest_gtsh.py
 
 Figure 6, panel e, third forest plot: the GT-versus-SH movement per endpoint,
 test condition. This is the contrast on which the endpoint that is not
@@ -16,12 +15,20 @@ the GT-minus-SH contrast and the horizontal line is its 95 per cent
 confidence interval, against a vertical reference at zero. The endpoint that
 is not rescued by gene therapy is shaded.
 
-Statistics. A two-sided permutation test per endpoint, with `nperm`
-permutations (20000 by default), corrected by Benjamini-Hochberg FDR across
-the 16 endpoints. The strip at the right of the panel shows q: cell shade is
--log10(q), saturating at q = 1e-4, with the usual star label overlaid.
-Permutation p-values are cached on disk, keyed by endpoint, contrast and
-permutation count; pass use_cache=False to recompute them.
+Display limits. The upper end of the 95% confidence interval for
+behavioral endpoint 1 reaches +3.5833. The plot stops at +3.5. The
+calculations retain the full interval.
+
+We recalculated the test cognitive endpoints from the updated touchscreen
+analyses and repeated the GT versus SH comparison. We updated Hedges' g,
+the 95% confidence intervals and the permutation p-values. We applied
+the Benjamini-Hochberg correction across all 16 endpoints for this
+contrast in the test condition.
+
+The two-sided tests use 20,000 permutations per endpoint by default.
+The strip shows the adjusted p-values (q). Color intensity follows
+-log10(q) and saturates at q = 0.001. Pass use_cache=False to recompute
+the permutation results.
 
 Effect sizes are Hedges' g, Cohen's d with the small-sample correction that
 removes the upward bias of d at these group sizes.

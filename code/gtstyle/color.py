@@ -6,7 +6,8 @@ anchors through CIELAB space rather than RGB space and converting back.
 
 This module implements the conversions directly from the CIE formulas rather
 than delegating to skimage.color, which is not a dependency of this package.
-tests/test_color.py checks them against reference values:
+
+Reference values for the conversion
     white [1,1,1]  -> L*a*b* = (100,   0,      0    )
     black [0,0,0]  -> L*a*b* = (0,     0,      0    )
     red   [1,0,0]  -> L*a*b* = (53.24, 80.09,  67.20)

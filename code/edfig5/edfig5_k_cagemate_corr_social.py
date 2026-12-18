@@ -8,7 +8,9 @@ slots with NaN. The script produces one figure per source file.
 Plot: box and density-jittered scatter, one group per x position (WT, SH, GT),
 figure size 1.821 x 2.000 in. Boxes show the median and quartiles, and
 whiskers extend to the most extreme value within 0.75 x IQR of the box edge.
-The y axis is fixed to [0.5, 0.9].
+The y axis is fixed to [0.5, 0.9]. The upper limit clips one GT correlation
+above 0.9 in the face condition. The full value is included in the
+calculations.
 
 Statistics: the three-group comparison drawn by gt_boxsig, i.e. a one-way
 ANOVA (Welch's ANOVA when Levene's test rejects equal variance) with

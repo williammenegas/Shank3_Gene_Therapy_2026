@@ -1,5 +1,4 @@
-"""
-edfig10_a_wt_male_female.py -- Extended Data Fig. 10, panel a.
+"""edfig10_a_wt_male_female.py -- Extended Data Fig. 10, panel a.
 
 Wild-type males compared with wild-type females across the 16 endpoints of
 the four domains (behavior, social, cognition, fMRI), in the test condition,
@@ -11,22 +10,28 @@ WHAT IS PLOTTED. Four sub-panels:
      standard error either side.
   b  forest of Hedges' g for female minus male, one row per endpoint, with a
      q-value strip alongside.
-  c  S-curve of the ridge-logistic link score: the logistic function of eta
-     with each animal at its own eta, titled with the cross-validated AUROC.
+  c  S-curve showing P(male) at each animal's ridge-logistic link score,
+     with the cross-validated AUROC in the title.
   d  box plots of eta by sex, labeled M and F.
 
-DATA. data_mf/marm_{beh,soc,cog,fmri}_all.mat, written by _build_subsets.py
-from the shared per-domain endpoint files; run it first if the directory is
-absent. This script does that automatically.
+DATA. data/edfig10/data_mf/marm_{beh,soc,cog,fmri}_all.mat, written by
+_build_subsets.py from the shared per-domain endpoint files; run it first
+if the directory is absent. This script does that automatically.
 
-STATISTICS. Two-sided permutation test on the difference of group means,
-20000 permutations per endpoint, adjusted by Benjamini-Hochberg across the 16
+STATISTICS. Two-sided permutation test on the difference of group means, 20000
+permutations per endpoint, adjusted by Benjamini-Hochberg across the 16
 endpoints. Effect size is Hedges' g with a marginal 95% confidence interval.
-The AUROC is cross-validated over five folds. The fold assignment is
-seeded (CV_SEED), so the reported value is reproducible. Every wild-type
-animal with at least one observed domain is included (min_domains=1); the
-male-only comparison in panel b uses min_domains=2 instead, matching the
-combined classifier in Figure 6.
+
+We updated the classifier scores and AUROC after recalculating the
+cognitive endpoints. The five-fold comparison includes each WT animal
+with at least one measured domain. CV_SEED sets the fold assignment.
+
+To prevent data leakage from dyad-level measurements, we assigned both
+members of each WT social-test pair to the same cross-validation fold
+whenever both animals were included. Within each
+fold, we estimated each feature's mean and standard deviation using only
+the training animals. We used those values to standardize the held-out
+animals.
 
 OUTPUT. The per-endpoint sample sizes, effect sizes and p and q values are
 printed and written to edfig10_a_wt_male_female_stats.csv.
@@ -40,7 +45,8 @@ def _run_prereq(sub):
     import subprocess, sys, os
     d = os.path.dirname(os.path.abspath(__file__))
     need = [f"marm_{dom}_all.mat" for dom in ("beh", "soc", "cog", "fmri")]
-    if all(os.path.exists(os.path.join(d, sub, f)) for f in need):
+    data = os.path.join(d, "..", "..", "data", "edfig10", sub)
+    if all(os.path.exists(os.path.join(data, f)) for f in need):
         return
     subprocess.run([sys.executable, "_build_subsets.py"], cwd=d, check=False,
                    capture_output=True)
@@ -54,7 +60,7 @@ import _f6common as F                                   # noqa
 from _f6common import (DOMS, local_build, local_forest, local_sigstrip, local_contrast,   # noqa
                        compute_perm_p, local_rof, local_combined_eta, local_scurve, local_vbox)
 
-DATA = os.path.join(HERE, "data_mf")
+DATA = os.path.join(HERE, "..", "..", "data", "edfig10", "data_mf")
 OUT = central_output_dir(HERE)
 os.makedirs(OUT, exist_ok=True)
 NPERM = 20000
@@ -105,7 +111,7 @@ def radar2(ax, S, ttl):
 S_t = local_build(DATA, DOMS, "t")
 fig = plt.figure(figsize=(10.0, 4.3), facecolor="w")
 axA = fig.add_axes([0.01, 0.12, 0.30, 0.78]); radar2(axA, S_t, "All assays")
-gt_panelLetter(axA, "a", STY)
+gt_panelLetter(axA, "a", STY, dx=0.02)
 fig.legend([plt.Line2D([],[],color=C_M,lw=2), plt.Line2D([],[],color=C_F,lw=2)],
            ["WT male","WT female"], loc="lower center", bbox_to_anchor=(0.16,0.02),
            frameon=False, fontsize=7, ncol=2, handlelength=1.4)
@@ -115,6 +121,7 @@ p = compute_perm_p(S_t, "shwt", NPERM); q = gt_bh(p); local_sigstrip(axBs, S_t, 
 eg, au, cov = local_combined_eta(DATA, DOMS, "t", min_domains=1)
 lo, hi = F.local_etalim(eg)
 axC = fig.add_axes([0.62, 0.16, 0.19, 0.72]); local_scurve(axC, eg, f"Link score (AUROC={au:.2f})", True, CMEAN, STY)
+axC.yaxis.label.set_text("P(male)")
 axD = fig.add_axes([0.86, 0.16, 0.12, 0.72])
 local_vbox(axD, eg, lo, hi, True, CMEAN, [gt_ablend(CMEAN[i],0.75) for i in range(3)],
            [gt_ablend(CMEAN[i],0.25) for i in range(3)], STY)

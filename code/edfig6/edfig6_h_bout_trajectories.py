@@ -24,11 +24,10 @@ This script produces five figures.
   p4/p5  Day 3 against day 5 paired usage, from `state_data_day3.mat` and
          `state_data_day5.mat`. The approach figure uses variables wt2, sh2 and
          gt2; the avoid figure uses wt1, sh1 and gt1. Both files carry wt1-wt4,
-         sh1-sh4 and gt1-gt4. For each of up to 1000 animals a thin line joins
-         the day 3 value (x = 1, 5, 9 for WT, SH, GT) to the day 5 value
-         (x = 2, 6, 10), and all day 3 and day 5 values are scattered on top in
-         the group color. The y axis is fixed to [0, 0.075]. These two figures
-         carry no axis labels or title.
+         sh1-sh4 and gt1-gt4. Each line connects the two measurements of
+         an animal with values on both days. Points show all available
+         values in the group color, including animals measured on only
+         one day. The y axis spans 0 to 7.5 percent.
 
 Bout draw order is randomised without a seed. MAX_BOUTS_PER_TYPE is far larger
 than the bout counts here, so the order affects only which paths overlap on
@@ -175,8 +174,8 @@ def _movement_bouts_single(data_dir, out_dir, STY, rng, avi_base, label,
     nM = _plot_bouts_basic(axes[2], boutsM, Sctr, cage_ctr, COL_NEUTRAL, rng, STY)
 
     for ax, title in zip(axes, ("Approach", "Avoid", "Neutral")):
-        ax.set_xlabel("X (rotated/translated)", fontname=STY.font.name, fontweight="bold")
-        ax.set_ylabel("Y (rotated/translated)", fontname=STY.font.name, fontweight="bold")
+        ax.set_xlabel("X (cage-centered, px)", fontname=STY.font.name, fontweight="bold")
+        ax.set_ylabel("Y (cage-centered, px)", fontname=STY.font.name, fontweight="bold")
         ax.set_title(f"{title} - Movement bouts (Cage-centered)",
                       fontname=STY.font.name, fontweight="bold", fontsize=STY.font.title)
         gt_axes(ax, STY)
@@ -228,9 +227,8 @@ def main(data_dir=DATA, out_dir=HERE):
         fig, ax = plt.subplots(facecolor="w")
         n = min(1000, d1wt.size, d1sh.size, d1gt.size, d2wt.size, d2sh.size, d2gt.size)
 
-        # Up to 3000 paired segments (1000 per group) are batched into one
-        # LineCollection per group rather than drawn one Line2D at a time;
-        # the segments, colors and coordinates are the same either way.
+        # Each visible line connects an animal measured on both days.
+        # Preserve the UID slots when batching lines by group.
         segs_wt = np.stack([np.column_stack([[1, 2], [d1wt[f], d2wt[f]]]) for f in range(n)])
         segs_sh = np.stack([np.column_stack([[5, 6], [d1sh[f], d2sh[f]]]) for f in range(n)])
         segs_gt = np.stack([np.column_stack([[9, 10], [d1gt[f], d2gt[f]]]) for f in range(n)])
@@ -250,7 +248,10 @@ def main(data_dir=DATA, out_dir=HERE):
         gt_axes(ax, STY)
         gt_figStyle(fig, STY)
         gt_saveFig(fig, f"edfig6_h_bout_trajectories_p{len(figs)+1}_{suffix}", out_dir)
-        print(f"  {suffix}: n={n}, day3 means={np.nanmean(d1wt):.4f}/{np.nanmean(d1sh):.4f}/"
+        paired = [np.count_nonzero(np.isfinite(a[:n]) & np.isfinite(b[:n]))
+                  for a, b in ((d1wt, d2wt), (d1sh, d2sh), (d1gt, d2gt))]
+        print(f"  {suffix}: paired WT/SH/GT = {paired[0]}/{paired[1]}/{paired[2]}, "
+              f"day3 means={np.nanmean(d1wt):.4f}/{np.nanmean(d1sh):.4f}/"
               f"{np.nanmean(d1gt):.4f}, day5 means={np.nanmean(d2wt):.4f}/{np.nanmean(d2sh):.4f}/"
               f"{np.nanmean(d2gt):.4f}")
         return fig

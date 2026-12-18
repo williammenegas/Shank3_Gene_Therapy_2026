@@ -1,35 +1,31 @@
-"""
-fig4_e_touch_positions.py
+"""Fig. 4e. Touch positions for WT 269, SH 112 and GT 110.
 
-Figure 4, panel e: touch-position density maps for one example animal per
-group (WT, SH, GT).
+We corrected a session-loading bug that could omit a partially completed
+block. We also eliminated a concatenation bug that could cause the first
+recorded touch or row of touches in a session to be appended twice
+consecutively during the first loop iteration containing touch data.
 
-Data. x_touches_data.mat (wt_x, sh_x, gt_x) and y_touches_data.mat (wt_y,
-sh_y, gt_y) in this panel's data folder: for every animal, its x_touches and
-y_touches over all five session types, pooled and resampled with replacement
-to 10,000 touches in random order, one row per animal slot (row = uid - 1,
-NaN where there is no animal). The example animals are rows 269 (WT), 112
-(SH) and 110 (GT), the same animals shown in panel g. The script derives two
-coordinates per touch: X = |0.5 - x_touches| (horizontal distance from the
-screen center) and Y = 1 - y_touches (vertical touch position, flipped so
-that larger values are higher on the screen).
+The recording software stored touches in blocks, but the tasks had no
+block structure. We counted each valid touch once, including touches in
+the final partial block and in sessions with a trial counter of one.
 
-Display. Per group, a 2-D histogram of (Y, X) on a 50 x 50 grid of
-0.02-wide bins covering the unit square, smoothed with a Gaussian filter
-(sigma = 0.05 in data units, i.e. 2.5 bins; radius 5 bins; edge values
-replicated), normalized to its own maximum and shown with the outer ring of
-bins removed, since those bins are dominated by the smoothing edge. Seven
-evenly spaced contour lines run from dark (high density) to light (low
-density). Each group uses its own white to group-color to black colormap,
-interpolated linearly in RGB. The narrow panel on the right of each map is
-the marginal distribution of touch position: row sums of the raw, unsmoothed
-counts, drawn in the mid color of that group's colormap. Its count axis is
-left unlabeled because the tick labels would overlap the neighboring map.
+We updated the maps using the corrected coordinates. For each example
+animal, we pooled tasks 1–5. We sampled 10,000 paired x and y positions
+with replacement at plot time. We used all valid positions, including
+those from short sessions. Each map represents one animal.
 
-The script draws a single colorbar for the figure, using the GT colormap;
-the color scale is common (0-1, normalized density) but the hue is per group.
+The files touches_type1_data.mat through touches_type5_data.mat store
+<group>_x, <group>_y and <group>_session for wt, sh and gt. Row uid - 1
+contains one animal's touches in session order. Masked positions and
+padding are NaN. The random seed is [20261129, 0, group, uid], where
+group is 0 for WT, 1 for SH and 2 for GT.
 
-The panel is descriptive: no statistical test is applied.
+We plotted X = |0.5 - x| and Y = 1 - y on a 50 × 50 grid of 0.02-wide
+bins. The vertical axis is multiplied by 10 for display. Gaussian
+smoothing uses a standard deviation of 2.5 bins and replicates the edge
+values. We normalized each density to its own maximum, omitted the outer
+ring and drew seven contour levels. The side histogram shows unsmoothed
+counts along the vertical axis. The maps are descriptive.
 """
 
 import os
@@ -58,10 +54,21 @@ N_LEVELS = 7
 MID_LIGHTEN = 0.30
 
 
-def _load_group_xy(Sx, Sy, g, row):
-    X = np.abs(0.5 - np.asarray(Sx[f"{g}_x"], dtype=float)[row])
-    Y = 1 - np.asarray(Sy[f"{g}_y"], dtype=float)[row]
-    return X[~np.isnan(X)], Y[~np.isnan(Y)]
+TYPES = (1, 2, 3, 4, 5)
+SEED, N_DRAWS, PANEL = 20261129, 10000, 0   # resampling: seed [SEED, PANEL, group, uid]
+GROUPS = ("wt", "sh", "gt")
+
+
+def _load_group_xy(files, g, row):
+    """The example animal's touches over TYPES, pooled in type order (x and y kept paired,
+    masked touches dropped), N_DRAWS of them drawn with replacement; returned as
+    X = |0.5 - x| and Y = 1 - y."""
+    x = np.concatenate([np.asarray(getattr(S, f"{g}_x"), dtype=float)[row] for S in files])
+    y = np.concatenate([np.asarray(getattr(S, f"{g}_y"), dtype=float)[row] for S in files])
+    keep = ~np.isnan(x) & ~np.isnan(y)
+    x, y = x[keep], y[keep]
+    j = np.random.default_rng([SEED, PANEL, GROUPS.index(g), row + 1]).integers(0, x.size, N_DRAWS)
+    return np.abs(0.5 - x[j]), 1 - y[j]
 
 
 def _binned_smooth_2d(X, Y, edges, sigma_px):
@@ -188,11 +195,10 @@ def _draw_panel(fig, rect, Nraw, Nsm, title_str, centers, cmap, STY):
 def main(data_dir=DATA, out_dir=HERE):
     STY = gt_init()
 
-    Sx = load_struct(os.path.join(data_dir, "x_touches_data.mat"))
-    Sy = load_struct(os.path.join(data_dir, "y_touches_data.mat"))
-    Xw, Yw = _load_group_xy(Sx, Sy, "wt", WT_SEL)
-    Xs, Ys = _load_group_xy(Sx, Sy, "sh", SH_SEL)
-    Xg, Yg = _load_group_xy(Sx, Sy, "gt", GT_SEL)
+    files = [load_struct(os.path.join(data_dir, f"touches_type{t}_data.mat")) for t in TYPES]
+    Xw, Yw = _load_group_xy(files, "wt", WT_SEL)
+    Xs, Ys = _load_group_xy(files, "sh", SH_SEL)
+    Xg, Yg = _load_group_xy(files, "gt", GT_SEL)
 
     edges = np.arange(0, 1 + 1e-9, BIN_WIDTH)
     centers = edges[:-1] + BIN_WIDTH / 2
@@ -207,10 +213,10 @@ def main(data_dir=DATA, out_dir=HERE):
     cmap_sh = _white_mid_black(np.array([230, 35, 45]) / 255.0, 256, 1.0, MID_LIGHTEN, STY)
     cmap_gt = _white_mid_black(np.array([60, 50, 222]) / 255.0, 256, 1.0, MID_LIGHTEN, STY)
 
-    fig = plt.figure(figsize=(6.070, 1.790), facecolor="w")
+    fig = plt.figure(figsize=(7.50, 1.90), facecolor="w")
 
-    outer_left, outer_right = 0.075, 0.90   # wider left so "Touch position" y-label clears the edge
-    tile_gap = 0.018
+    outer_left, outer_right = 0.075, 0.86   # wider left so "Touch position" y-label clears the edge
+    tile_gap = 0.080
     tile_w = (outer_right - outer_left - 2 * tile_gap) / 3
     bottom, height = 0.20, 0.62
 

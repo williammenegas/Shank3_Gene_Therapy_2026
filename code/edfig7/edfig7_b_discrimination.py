@@ -1,23 +1,28 @@
-"""Extended Data Figure 7, panel b: total trials completed on task type 1,
-WT/SH/GT.
+"""ED Fig. 7b. Mean rewarded touches per free-reward session.
 
-Data: `total_reward_type1_data.mat`, variables `num_trials_wt`,
-`num_trials_sh` and `num_trials_gt`, per-animal trial counts padded to 1000
-slots with NaN.
+Every valid touch in the free-reward task earned a reward. Blocks were a
+way of storing touches and had no role in the task design. We eliminated
+a concatenation bug that could cause the first recorded row of touches
+in a session to be appended twice consecutively during the first loop
+iteration containing touch data. We counted each touch once, including
+all touches in a partially completed final block.
 
-Plot: box and density-jittered scatter, one group per x position (WT, SH, GT),
-figure size 1.821 x 2.000 in. Boxes show the median and quartiles, and
-whiskers extend to the most extreme value within 0.75 x IQR of the box edge.
-The y axis is fixed to [0, 400] trials.
+We counted 18,055 rewarded touches across 160 sessions. We averaged the
+counts from the 158 sessions with at least five touches, giving each
+eligible session equal weight within each animal and group.
 
-Statistics: the three-group comparison drawn by gt_boxsig, i.e. a one-way
-ANOVA (Welch's ANOVA when Levene's test rejects equal variance) with
-Tukey-Kramer (or Games-Howell) post-hoc contrasts. Pairwise brackets appear
-only when the omnibus test is significant; otherwise the panel is annotated
-'ANOVA n/s'. The script prints counts and group means at run time.
+total_reward_type1_data.mat stores the means in num_trials_wt,
+num_trials_sh and num_trials_gt. Each vector has 1,000 slots indexed by
+animal ID, with NaN for missing values. The y-axis runs from 0 to 400
+rewarded touches per session.
 
-The scatter jitter is unseeded, so the horizontal offsets of individual points
-differ between runs.
+The boxes show the median and quartiles. Whiskers extend to the most
+extreme values within 0.75 times the interquartile range of each box edge.
+Each point represents one animal. Horizontal jitter varies between runs.
+
+The three-group comparison uses one-way ANOVA with Tukey-Kramer tests
+or, if Levene's test rejects equal variances, Welch ANOVA with Games-Howell
+tests. Pairwise brackets are shown only for a significant omnibus test.
 """
 
 import os
@@ -32,6 +37,7 @@ DATA = os.path.join(HERE, "..", "..", "data", "edfig7", "edfig7_b_discrimination
 
 
 def main(data_dir=DATA, out_dir=HERE):
+    """Draw the number-of-trials box plot."""
     STY = gt_init()
     rng = np.random.default_rng()
 
@@ -47,7 +53,8 @@ def main(data_dir=DATA, out_dir=HERE):
     ax.set_xlim(0.5, 3.5)
     ax.set_ylim(0, 400)
     gt_boxsig(ax, STY)          # three-group comparison, drawn after set_ylim
-    ax.set_ylabel("Number of trials", fontname=STY.font.name, fontsize=STY.font.lab)
+    ax.set_ylabel("Mean rewarded touches\nper session", fontname=STY.font.name, fontsize=STY.font.lab)
+    fig.subplots_adjust(left=0.37)
     gt_axes(ax, STY)
     gt_color_xticklabels(ax, STY)
     gt_figStyle(fig, STY)

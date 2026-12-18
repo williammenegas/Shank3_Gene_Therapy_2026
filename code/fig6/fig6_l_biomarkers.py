@@ -1,20 +1,12 @@
 """Figure 6, panel l: liver and kidney biomarkers over the first five years.
 
-Serum ALT and creatinine in treated and untreated animals, binned by year of
-age. This script shows two of the nine analytes in the safety panel, one for
-each organ, as a check that systemic AAV exposure left no mark on liver or
-kidney chemistry over the life of the study.
+Serum ALT and creatinine by year of age, from the same CSV and age bins
+as Extended Data Fig. 11. Each printed n is the number of animals with
+that analyte available in the bin.
 
-Groups. The data file labels the two groups Control and Treatment; the
-published figure labels them SH and GT, and this panel follows the figure.
-Animal counts vary from bin to bin because not every animal was bled in every
-year of its life; each printed n is the number of animals contributing to
-that box, not a nominal group size.
-
-Data. data/edfig11/bloodwork_data.csv, one row per blood draw with the
-animal, its group, its age in days at the draw and the nine analytes. The
-file is owned by the Extended Data Fig. 11 panel, which reads the whole set;
-this panel reads the ALT_SGPT and CREATININE columns with Age_days and Group.
+The CSV retains Control and Treatment. AAV− comprises eight WT animals
+and four untreated SHANK3 animals (101, 106, 112 and 114). AAV+ comprises
+eight GT animals. Missing results are omitted separately for each analyte.
 
 Each animal is averaged within each year bin before the quartiles are taken,
 so a box summarizes one value per animal rather than one per draw and an
@@ -32,7 +24,9 @@ carried by the dots alone. Dashed rules mark the y ticks behind the data. The
 colors are those of Extended Data Fig. 11, so the two figures read together.
 
 The y axes reproduce the published panels: ALT from 0 to 40 ticked every 20,
-and creatinine from 0 to 0.6 ticked every 0.2.
+and creatinine from 0 to 0.6 ticked every 0.2. The 40 U/L upper limit clips
+SH 101's ALT measurement of 75 U/L in the 2–3-year age bin. The full value
+is included in the per-animal mean and the group quartiles for that bin.
 
 The panel is descriptive and no statistical test is applied, matching the
 published figure, which carries no significance marks. Per-bin quartiles and
@@ -47,11 +41,13 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from gtstyle import gt_init, gt_axes, gt_figStyle, gt_saveFig  # noqa: E402
+from gtstyle import gt_init, gt_axes, gt_figStyle, gt_saveFig, central_output_dir  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "data", "edfig11")
 BLOODWORK_CSV = "bloodwork_data.csv"
+
+AAV_GROUPS = {"Control": "AAV−", "Treatment": "AAV+"}
 
 # Year bins, the edges Extended Data Fig. 11 uses.
 BIN_EDGES = [0, 365, 730, 1095, 1461, 1826]
@@ -65,10 +61,10 @@ PANELS = [
 ]
 
 # ---- panel colors, as in Extended Data Fig. 11 ---------------------------
-C_SH = (0.840, 0.450, 0.490)       # untreated animal dots, salmon
-C_GT = (0.520, 0.500, 0.780)       # treated animal dots, lavender
-C_SH_L = (0.905, 0.745, 0.755)     # untreated box fill
-C_GT_L = (0.825, 0.810, 0.915)     # treated box fill
+C_CTRL = (0.840, 0.450, 0.490)       # untreated animal dots, salmon
+C_TREAT = (0.520, 0.500, 0.780)       # treated animal dots, lavender
+C_CTRL_L = (0.905, 0.745, 0.755)     # untreated box fill
+C_TREAT_L = (0.825, 0.810, 0.915)     # treated box fill
 C_EDGE = (0.100, 0.100, 0.130)     # box edge and median rule
 C_GRID = (0.650, 0.660, 0.670)     # dashed y rules
 
@@ -89,7 +85,7 @@ def _box(ax, v, x0, fill):
     return q1, q2, q3
 
 
-def main(data_dir=DATA, out_dir=HERE, rng_seed=7):
+def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7):
     STY = gt_init()
     rng = np.random.default_rng(rng_seed)
 
@@ -100,20 +96,22 @@ def main(data_dir=DATA, out_dir=HERE, rng_seed=7):
     binned = T.groupby(["Unique_ID", "Group", "TimeBin"],
                        as_index=False)[columns].mean()
 
+    out_dir = central_output_dir(out_dir)
+    os.makedirs(out_dir, exist_ok=True)
     figs = []
     for stem, column, title, ylab, y_max, y_step in PANELS:
         AX_W, AX_H = 1.30, 0.80
-        ML, MR, MB, MT = 0.60, 0.10, 0.46, 0.26
+        ML, MR, MB, MT = 0.60, 0.10, 0.46, 0.49
         FW, FH = ML + AX_W + MR, MB + AX_H + MT
         fig = plt.figure(figsize=(FW, FH), facecolor="w")
         ax = fig.add_axes([ML / FW, MB / FH, AX_W / FW, AX_H / FH])
 
         print(f"{title}, {ylab}")
-        print(f"  {'bin':<5} {'untreated (SH)':>28}   {'treated (GT)':>28}")
+        print(f"  {'bin':<5} {'AAV−':>28}   {'AAV+':>28}")
         for j, label in enumerate(BIN_LABELS):
             cells = []
-            for dx, group, dot, fill in ((-DX, "Control", C_SH, C_SH_L),
-                                         (+DX, "Treatment", C_GT, C_GT_L)):
+            for dx, group, dot, fill in ((-DX, "Control", C_CTRL, C_CTRL_L),
+                                         (+DX, "Treatment", C_TREAT, C_TREAT_L)):
                 sub = binned[(binned.TimeBin == j + 1) & (binned.Group == group)]
                 v = sub[column].dropna().to_numpy(float)
                 x0 = j + dx
@@ -142,6 +140,11 @@ def main(data_dir=DATA, out_dir=HERE, rng_seed=7):
         ax.yaxis.grid(True, color=C_GRID, linestyle=(0, (2, 2)), linewidth=0.6)
         ax.xaxis.grid(False)
 
+        keys = [Rectangle((0, 0), 1, 1, facecolor=fill, edgecolor=C_EDGE, lw=0.5)
+                for fill in (C_CTRL_L, C_TREAT_L)]
+        fig.legend(keys, list(AAV_GROUPS.values()), frameon=False, ncol=2,
+                   fontsize=STY.font.tick, loc="upper center",
+                   handlelength=1, handletextpad=0.35, columnspacing=1.1)
         gt_figStyle(fig, STY)
         gt_saveFig(fig, f"fig6_l_biomarkers_{stem}", out_dir)
         figs.append(fig)

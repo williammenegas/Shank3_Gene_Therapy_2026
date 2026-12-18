@@ -1,69 +1,56 @@
-"""Extended Data Figure 7, panel g: GLM-HMM decomposition of touchscreen
-behavior into hidden states, per-state bias and usage.
+"""ED Fig. 7g. Center bias and usage of the five GLM-HMM states.
 
-Data: this panel's data folder holds, one row per animal (1000-slot axis), the
-animal's touches on session types 2 and 3 joined end to end, NaN only after its
-last touch: `center_data.mat` (`wt_center`, `sh_center`, `gt_center`: 1 for a
-touch in the center, 0 for one at the edge, with Y = 1 - y_touches above or
-below STATE_THRESH = 0.3, touches exactly at the threshold left out) and
-`state1_prob_data.mat` ...
-`state5_prob_data.mat` (`wt_prob`, `sh_prob`, `gt_prob`: the probability of
-that state at each touch, NaN at the first L = 3 touches, which only serve as
-the model's lag inputs), and `glmhmm_model_v17.mat` holds the frozen model
-(`beta`, `A`, `pi0`).
+We refitted a five-state GLM-HMM to the corrected touch sequences from
+tasks 2 and 3, pooling WT, SH and GT. We kept each animal's sequence
+separate. We inserted one neutral interval between consecutive sessions
+so the boundary would provide no evidence for either staying in the
+same region or switching between center and edge.
 
-Model: a frozen K = N_STATES = 5 state GLM-HMM (generalised linear model with
-hidden Markov dynamics), fitted in v17 and not refit since. It was fitted by
-expectation-maximization on the v17 `center_data.mat` sequences of every
-eligible animal from all three groups pooled together (sequences shorter than
-MIN_SEQ_LEN = 10 observations excluded), so the model is shared across groups
-and only the posterior state usage differs by group. In v18, duplicated
-sessions were removed from `center_data.mat` and the corrected sequences were
-scored with this frozen model; the model was not retrained, so every animal
-whose touches did not change keeps its v17 state probabilities.
+We set each task’s center boundary using the position and size of the
+central stimulus. A touch is central when 1 - |y| exceeds 0.20 on
+tasks 2 and 3. The vertical coordinate is y_user on both tasks. Values
+below the boundary indicate edge touches. Masked positions and exact
+boundary ties are left unclassified.
 
-Each state's emission model is a logistic regression, sigmoid(X @ beta_k),
-giving the probability of a switch (y_t differing from y_{t-1}) from an
-intercept plus L = 3 lags of the binarized series. The transition matrix
-carries a sticky Dirichlet prior with SELF_BIAS = 12 on the diagonal, so states
-persist.
+The model used 77,598 classified touches from 49 group-animal observations.
+Animals needed at least 10 classified touches in total across these tasks.
+We included all sessions with at least one classified touch in fitting
+and scoring for these animals, including short sessions.
 
-The v17 fit alternated a scaled forward-backward E step with an M step for the
-transition matrix (sticky Dirichlet prior, SELF_BIAS = 12) and each state's
-beta_k (responsibility-weighted ridge logistic regression by iteratively
-reweighted least squares, ridge penalty 1e-4), seeded 12345, until the relative
-log-likelihood improvement fell below 1e-8.
+Each state has a logistic regression for switching between center (1)
+and edge (0). The predictors are an intercept and the previous three
+positions. Missing lags at the start of an animal's sequence are zero.
+The neutral interval is coded 0.5. Transitions involving it have equal
+likelihood in all states and zero weight in the regression update.
+The hidden state and lag history continue through the interval.
 
-Scoring: every animal with at least MIN_SEQ_LEN + L observations is scored with
-the frozen model by scaled forward-backward (`fb_core`), giving posterior state
-probabilities (the state<k>_prob rows; the first L frames
-have no lag features and are left out). A state's usage is the mean of its
-probability row, and its responsibility-weighted 2 x 2 observation transition
-matrix is formed by adding 0.5 * (p[t-1] + p[t]) to the (y_prev, y_curr) cell
-of each pair of consecutive touches and normalizing each row. From each of
-those matrices, the state's center bias is
-0.5 * (P(y_t = 1 | y_{t-1} = 0) + P(y_t = 1 | y_{t-1} = 1)).
+We fitted the model by expectation-maximization with seed 12345,
+transition prior weights of 12 on the diagonal and 1 elsewhere, a ridge
+penalty of 0.0001 for the logistic regressions (IRLS) and a relative
+log-likelihood improvement threshold of 1e-8.
 
-Plot: one figure per group. The five states are sorted by ascending pooled
-median bias (all animals), the same order in every group. Median bias is drawn
-as upward bars and median usage as downward bars,
-each with a 25th-to-75th-percentile bar and jittered per-animal dots. The x
-tick labels give each state's index before sorting. The y axis spans
-[-1.05, 1.05], with reference lines at 0 and 0.5.
+We calculated a posterior probability for each state at every real touch,
+including the first. The first touch has a neutral outcome for scoring.
+We averaged each state's probability within each session and then gave
+equal weight to sessions with at least 10 classified touches.
 
-The script plots from the stored state files by default. Set the environment
-variable GT_RESCORE=1 to score center_data.mat with the frozen model and
-rewrite the state<k>_prob files and
-data/edfig7/edfig7_h_state_occupancy/state3_control.mat (100 x the usage of
-state s4, the least center-biased state, per animal) before plotting.
-Rescoring takes seconds and reproduces the stored files (to about 1e-12, the
-precision to which the stored v17 probabilities were saved).
+Center bias uses all adjacent classified touches within sessions, including
+short sessions. Each pair contributes the mean of its two state probabilities
+to the corresponding transition count. After normalizing each starting
+position separately, bias is 0.5 × (P(center | edge) + P(center | center)).
 
-Random number generation: a generator seeded 0 produces the per-animal dot
-jitter in the plots.
+center_data.mat stores <group>_center and <group>_session by animal for
+wt, sh and gt. Session numbers continue across tasks. glmhmm_model.mat
+stores beta, A and pi0. The five state<k>_prob_data.mat files store
+<group>_prob for real touches only. By default this script reads those
+probabilities. GT_RESCORE=1 recalculates them and updates the file
+state3_control.mat
+for ED Fig. 7h using the saved model.
 
-The panel is descriptive; the GLM-HMM is a model fit rather than a hypothesis
-test, and no significance test is applied.
+States are ordered by median center bias across groups (s4, s2, s5, s3, s1).
+Bars above zero show median bias. Bars below zero show median usage,
+which is stored as a positive fraction. Points represent animals, and
+the lines show the interquartile range. No group test is applied.
 """
 
 import os
@@ -78,18 +65,21 @@ from gtstyle import *  # noqa: E402,F403
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "data", "edfig7", "edfig7_g_glmhmm")
 
-STATE_THRESH = 0.3
+BOUNDS = {1: 0.15, 2: 0.2, 3: 0.2, 4: 0.25, 5: 0.25}   # center when 1 - |y| exceeds it
 MIN_SEQ_LEN = 10
 N_STATES = 5
 TYPES = (2, 3)
 GROUPS = ("wt", "sh", "gt")
 
-# GT_RESCORE=1 scores center_data.mat with the frozen v17 model and rewrites the state files.
+# GT_RESCORE=1 scores center_data.mat with the model and rewrites the state files.
 RESCORE = os.environ.get("GT_RESCORE", "0") not in ("", "0")
 
 L = 3                                               # number of lag features
-MODEL_FILE = "glmhmm_model_v17.mat"                 # frozen model, in this panel's data folder
-OCC_STATE = 3                                       # 0-based index of s4, the least center-biased state
+MODEL_FILE = "glmhmm_model.mat"         # the model, in this panel's data folder
+OCC_STATE = 3                           # 0-based index of the least center-biased state
+MIN_SESSION_TOUCHES = 10                # sessions shorter than this do not enter the usage
+BUFFER_VALUE = 0.5                      # a neutral slot: passes no evidence
+BUFFER_LEN = 1                          # slots between consecutive sessions
 OCC_DIR = os.path.join(HERE, "..", "..", "data", "edfig7", "edfig7_h_state_occupancy")
 
 EPS = np.finfo(float).eps
@@ -102,23 +92,32 @@ def sigmoid(a):
     return 1.0 / (1.0 + np.exp(-a))
 
 
-def make_lag_design(y01, Lval):
-    """Build the lag design matrix for one sequence.
+def buffered_stream(sessions):
+    """An animal's sessions end to end as 0/1 values, with BUFFER_LEN slots of BUFFER_VALUE
+    between consecutive sessions, and a flag per slot for whether it is a real touch."""
+    sym, real = [], []
+    for i, O in enumerate(sessions):
+        if i:
+            sym += [BUFFER_VALUE] * BUFFER_LEN
+            real += [False] * BUFFER_LEN
+        sym += list(np.asarray(O, dtype=float) - 1)
+        real += [True] * len(O)
+    return np.array(sym, dtype=float), np.array(real, dtype=bool)
 
-    y01: 1-D 0/1 array. Returns (X, y_switch), where X holds an intercept and
-    `Lval` lags of y01 and y_switch marks where the series changes value.
-    """
-    y01 = np.asarray(y01, dtype=float).ravel()
-    T = y01.size
-    if T <= Lval:
-        return np.zeros((0, Lval + 1)), np.zeros((0,))
-    X = np.ones((T - Lval, Lval + 1))
-    for l in range(1, Lval + 1):
-        X[:, l] = y01[Lval - l:T - l]
-    y_curr = y01[Lval:T]
-    y_prev = y01[Lval - 1:T - 1]
-    y_switch = (y_curr != y_prev).astype(float)
-    return X, y_switch
+
+def buffered_design(sym):
+    """The lag design over a buffered stream: one row per slot from the second on, with an
+    intercept and the L previous slots as regressors (0 before the stream starts), and the
+    outcome |y_t - y_(t-1)|. An outcome involving a neutral 0.5 slot is 0.5, whose likelihood
+    is the same under every state, so the slot carries no evidence; it only spends a
+    transition."""
+    T = sym.size
+    t = np.arange(1, T)
+    X = np.ones((t.size, L + 1))
+    for l_ in range(1, L + 1):
+        src = t - l_
+        X[:, l_] = np.where(src >= 0, sym[np.clip(src, 0, T - 1)], 0.0)
+    return X, np.abs(sym[t] - sym[t - 1])
 
 
 def fb_core(like, A, pi0):
@@ -184,118 +183,158 @@ def posterior_glm_hmm_sequence(X_seq, y_switch, beta, A, pi0):
     return Gamma, Texp
 
 
+def score_animal(sessions, beta, A, pi0):
+    """An animal's touches (0/1) and their K x n state probabilities. Its sessions are one buffered
+    stream (buffered_stream, buffered_design) with one more step in front for the animal's first
+    touch, whose outcome is set to BUFFER_VALUE: like the first touch of every later session it
+    carries no evidence, so its probability comes from pi0 and the touches after it. The buffer
+    slots' columns are dropped."""
+    sym, real = buffered_stream(sessions)
+    X_seq, y_switch = buffered_design(sym)
+    X_seq = np.vstack([np.r_[1.0, np.zeros(L)], X_seq])
+    y_switch = np.r_[BUFFER_VALUE, y_switch]
+    Gamma, _ = posterior_glm_hmm_sequence(X_seq, y_switch, beta, A, pi0)
+    return sym[real], Gamma[:, real]
+
+
 # ---------------------------------------------------------------------------
 # main
 # ---------------------------------------------------------------------------
 def _build_animal_obs(data_dir):
-    """Per-animal symbol sequences (1 = edge, 2 = center) from center_data.mat in data_dir."""
+    """Per animal, its sessions as symbol sequences (1 = edge, 2 = center), in the order
+    center_data.mat joins them (<g>_center, split by <g>_session)."""
     C = loadmat(os.path.join(data_dir, "center_data.mat"))
     animal_obs = {g: [None] * 1000 for g in GROUPS}
     for g in GROUPS:
         M = np.asarray(C[f"{g}_center"], dtype=float)
+        K = np.asarray(C[f"{g}_session"], dtype=float)
         for a in range(M.shape[0]):
-            obs = M[a][~np.isnan(M[a])]
-            if obs.size:
-                animal_obs[g][a] = obs + 1
+            ok = ~np.isnan(M[a])
+            if not ok.any():
+                continue
+            y, s = M[a][ok], K[a][ok]
+            animal_obs[g][a] = [y[s == k] + 1 for k in np.unique(s)]
     return animal_obs
 
 
 def load_model(data_dir):
-    """The frozen v17 GLM-HMM: beta ((L + 1) x K), A (K x K) and pi0 (K)."""
+    """The GLM-HMM: beta ((L + 1) x K), A (K x K) and pi0 (K)."""
     M = loadmat(os.path.join(data_dir, MODEL_FILE))
     return (np.asarray(M["beta"], dtype=float), np.asarray(M["A"], dtype=float),
             np.asarray(M["pi0"], dtype=float).ravel())
 
 
 def rescore(data_dir):
-    """Score every animal of center_data.mat with the frozen model: decoded[g][a] =
-    (touches, K x n state probabilities) for animals with at least MIN_SEQ_LEN + L touches."""
+    """Score every animal of center_data.mat with the model: decoded[g][a] = (touches,
+    K x n state probabilities, session of each touch) for animals with at least MIN_SEQ_LEN
+    touches. The sessions are one sequence with BUFFER_LEN neutral slots between them, which
+    are not scored; every touch is scored, the animal's first included (score_animal)."""
     beta, A, pi0 = load_model(data_dir)
     animal_obs = _build_animal_obs(data_dir)
     decoded = {g: {} for g in GROUPS}
     for g in GROUPS:
         for a in range(1000):
-            O = animal_obs[g][a]
-            if O is None or O.size < (MIN_SEQ_LEN + L):
+            ss = animal_obs[g][a]
+            if ss is None or sum(len(O) for O in ss) < MIN_SEQ_LEN:
                 continue
-            y_seq = O - 1
-            X_seq, y_switch = make_lag_design(y_seq, L)
-            Gamma, _ = posterior_glm_hmm_sequence(X_seq, y_switch, beta, A, pi0)
-            if Gamma.shape[1] == 0:
-                continue
-            decoded[g][a] = (y_seq, Gamma)
+            y, G = score_animal(ss, beta, A, pi0)
+            sess = np.concatenate([np.full(len(O), k, dtype=float) for k, O in enumerate(ss, start=1)])
+            decoded[g][a] = (y, G, sess)
     return decoded
 
 
+def session_usage(G, sess):
+    """Per-state usage: the mean probability within each session of at least
+    MIN_SESSION_TOUCHES touches, sessions weighted equally. An animal with no such session
+    weights all of its scored sessions equally, and one with none of those its scored touches."""
+    scored = ~np.isnan(G[0])
+    ids = np.unique(sess)
+    means = [G[:, scored & (sess == k)].mean(axis=1) for k in ids
+             if np.sum(sess == k) >= MIN_SESSION_TOUCHES and np.any(scored & (sess == k))]
+    if not means:
+        means = [G[:, scored & (sess == k)].mean(axis=1) for k in ids if np.any(scored & (sess == k))]
+    return np.mean(means, axis=0) if means else G[:, scored].mean(axis=1)
+
+
+def session_bias(y, G, sess):
+    """Per-state center bias from the probability-weighted 2 x 2 table of consecutive scored
+    touches inside one session: each pair adds 0.5 * (p[t-1] + p[t]) to its (previous,
+    current) cell, rows normalized; bias = 0.5 * (P(center | edge) + P(center | center))."""
+    scored = ~np.isnan(G[0])
+    ok = scored[:-1] & scored[1:] & (sess[:-1] == sess[1:])
+    prev, cur = y[:-1][ok], y[1:][ok]
+    bias = np.full(N_STATES, np.nan)
+    for k in range(N_STATES):
+        w = (0.5 * (G[k, :-1] + G[k, 1:]))[ok]
+        M = np.array([[w[(prev == p) & (cur == c)].sum() for c in (0, 1)] for p in (0, 1)])
+        rows = M.sum(axis=1, keepdims=True)
+        rows[rows == 0] = 1
+        M = M / rows
+        bias[k] = 0.5 * (M[0, 1] + M[1, 1])
+    return bias
+
+
 def occupancy_file(decoded):
-    """state3_control.mat for panel h: per animal 100 x the mean probability of state OCC_STATE (s4)."""
+    """state3_control.mat for panel h: per animal 100 x the usage of state OCC_STATE, the
+    least center-biased state (session_usage)."""
     r = {}
     for i, g in enumerate(GROUPS, start=1):
         v = np.full((1000, 1), np.nan)
-        for a, (y, G) in decoded[g].items():
-            v[a, 0] = 100 * G[OCC_STATE].mean()
+        for a, (y, G, sess) in decoded[g].items():
+            v[a, 0] = 100 * session_usage(G, sess)[OCC_STATE]
         r[f"r{i}_control"] = v
     return r
 
 
 def state_files(decoded):
-    """{file name: arrays} of the state files from decoded[g][a] = (touches, probabilities K x n):
-    center_data.mat (every touch) and state<k>_prob_data.mat (NaN at the first L touches), one row
-    per animal on the 1000-slot axis, NaN after its last touch."""
-    out = {"center_data.mat": {}}
-    out.update({f"state{k + 1}_prob_data.mat": {} for k in range(N_STATES)})
+    """{file name: arrays} of the state files from decoded[g][a] = (touches, probabilities
+    K x n, sessions): state<k>_prob_data.mat, one row per animal on the 1000-slot axis, NaN
+    after its last touch."""
+    out = {f"state{k + 1}_prob_data.mat": {} for k in range(N_STATES)}
     for g in GROUPS:
         W = max((v[0].size for v in decoded[g].values()), default=1)
-        C = np.full((1000, W), np.nan)
         P = [np.full((1000, W), np.nan) for _ in range(N_STATES)]
-        for a, (y, G) in decoded[g].items():
-            C[a, :y.size] = y
+        for a, (y, G, sess) in decoded[g].items():
             for k in range(N_STATES):
-                P[k][a, L:y.size] = G[k]                 # the first L touches have no state
-        out["center_data.mat"][f"{g}_center"] = C
+                P[k][a, :y.size] = G[k]
         for k in range(N_STATES):
             out[f"state{k + 1}_prob_data.mat"][f"{g}_prob"] = P[k]
     return out
 
 
 def load_states(folder):
-    """The state files of a data folder: per group the 0/1 touches and the K probability rows."""
+    """The state files of a data folder: per group the 0/1 touches, their sessions and the K
+    probability rows."""
     C = loadmat(os.path.join(folder, "center_data.mat"))
     P = [loadmat(os.path.join(folder, f"state{k + 1}_prob_data.mat")) for k in range(N_STATES)]
     return {g: (np.asarray(C[f"{g}_center"], dtype=float),
+                np.asarray(C[f"{g}_session"], dtype=float),
                 [np.asarray(p[f"{g}_prob"], dtype=float) for p in P]) for g in GROUPS}
 
 
 def summarize_states(S):
-    """Per group the per-animal per-state usage and bias the panels draw, and the pooled state
-    order, from the state files (load_states)."""
+    """Per group the per-animal per-state usage (session_usage) and bias (session_bias) the
+    panels draw, and the pooled state order, from the state files (load_states)."""
     R = {}
     for g in GROUPS:
-        C, P = S[g]
+        C, Ks, P = S[g]
         usage = np.full((1000, N_STATES), np.nan)
         bias = np.full((1000, N_STATES), np.nan)
         for a in range(C.shape[0]):
-            n = int(np.sum(~np.isnan(P[0][a])))          # touches with a state, from touch L + 1
-            if n == 0:
+            n = int(np.sum(~np.isnan(Ks[a])))
+            if n == 0 or n > P[0].shape[1] or not np.any(~np.isnan(P[0][a, :n])):
                 continue
-            y = C[a, L:L + n]
-            G = np.vstack([p[a, L:L + n] for p in P])    # K x n
-            usage[a, :] = G.mean(axis=1)
-            if n < 2:
-                continue
-            for k in range(N_STATES):
-                M = np.zeros((2, 2))
-                for t in range(1, n):
-                    M[int(y[t - 1]), int(y[t])] += 0.5 * (G[k, t - 1] + G[k, t])
-                rows = M.sum(axis=1)
-                rows[rows == 0] = 1
-                M = M / rows[:, None]
-                bias[a, k] = 0.5 * (M[0, 1] + M[1, 1])
+            y, sess = C[a, :n], Ks[a, :n]
+            G = np.vstack([p[a, :n] for p in P])
+            usage[a, :] = session_usage(G, sess)
+            bias[a, :] = session_bias(y, G, sess)
         R[f"bias_{g}"] = bias
         R[f"usage_{g}"] = usage
         R[f"n_{g}"] = int(np.sum(np.any(~np.isnan(P[0]), axis=1)))
         R[f"touches_{g}"] = int(np.sum(~np.isnan(P[0])))
-    R["global_order"] = np.argsort(np.nanmedian(np.vstack([R[f"bias_{g}"] for g in GROUPS]), axis=0))
+    all_bias = np.vstack([R[f"bias_{g}"] for g in GROUPS])
+    all_bias = all_bias[np.any(~np.isnan(all_bias), axis=1)]
+    R["global_order"] = np.argsort(np.nanmedian(all_bias, axis=0))
     return R
 
 
@@ -306,11 +345,11 @@ def _report(R):
 
 
 def main(data_dir=DATA, out_dir=HERE, rescore_first=RESCORE):
-    """Draw one bias/usage figure per group from the frozen GLM-HMM's state probabilities."""
+    """Draw one bias/usage figure per group from the GLM-HMM's state probabilities."""
     STY = gt_init()
 
     if rescore_first or not os.path.exists(os.path.join(data_dir, "state1_prob_data.mat")):
-        print(f"edfig7_g_glmhmm: scoring center_data.mat with the frozen v17 model ({MODEL_FILE})")
+        print(f"edfig7_g_glmhmm: scoring center_data.mat with the model ({MODEL_FILE})")
         decoded = rescore(data_dir)
         files = {data_dir: {k: v for k, v in state_files(decoded).items() if k != "center_data.mat"},
                  OCC_DIR: {"state3_control.mat": occupancy_file(decoded)}}
@@ -321,7 +360,7 @@ def main(data_dir=DATA, out_dir=HERE, rescore_first=RESCORE):
                 print(f"  wrote {os.path.join(folder, name)}")
     else:
         print("edfig7_g_glmhmm: plotting the state probabilities in data/edfig7/edfig7_g_glmhmm"
-              "\n  (set GT_RESCORE=1 to rescore center_data.mat with the frozen v17 model)")
+              "\n  (set GT_RESCORE=1 to rescore center_data.mat with the model)")
     R = summarize_states(load_states(data_dir))
 
     _report(R)

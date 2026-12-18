@@ -4,6 +4,10 @@ fig5_a_voxel_maps.py
 Figure 5, panel a: horizontal-slice maps of group differences in
 resting-state global functional connectivity (WT vs SH, WT vs GT, SH vs GT).
 
+The maps in Fig. 5a are for exploratory visualization only and are not
+quantitative plots. Black outlines highlight pixels for visual inspection.
+Figure 5b reports the quantitative regional comparisons.
+
 Data. One whole-brain mask dump per animal, global_fconn.<ID>.maskdump.txt,
 with five columns: an unused identifier, a grid x index, a grid y index, a
 horizontal slice index and the connectivity value. 26 animals, assigned to
@@ -17,18 +21,17 @@ magnitude of their own minimum, undoing the upstream normalization. Each
 slice matrix is then averaged with its own left-right mirror image (columns
 1-29 flipped against columns 29-57), giving an 80 x 29 midline-symmetric map.
 
-Statistics. Per pixel and per slice: Cohen's d between the two groups, with
-the pooled standard deviation taken as the root mean square of the two group
-standard deviations; and a two-sample equal-variance (Student) t-test,
-two-sided, with NaNs excluded pixel by pixel. The t distribution CDF is
-evaluated with scipy.stats.t.cdf, vectorized over all pixels and slices. No
-multiple-comparison correction is applied across pixels.
+Map construction. At each pixel, Cohen's d uses the root mean square
+of the two group standard deviations as the pooled standard deviation.
+For the outlines, we use two-sided, equal-variance Student t-tests at
+each pixel, excluding missing values. The p-value cutoff is a display
+criterion only.
 
 Display. This script renders twelve slices (indices 22, 24, ..., 44), one
 figure per slice, each holding three pointy-topped hexagon grids for the
 three contrasts. Hexagon fill is Cohen's d divided by 1.25, clipped to
 [-1, 1], on the fixed diverging colormap in fmri_colormap_gp.mat; hexagons
-where the uncorrected p-value is below P_THRESH (0.05) carry a black outline.
+with a raw p-value below P_THRESH (0.05) carry a black outline.
 A black line traces the convex hull of the non-zero hexagon centers as a
 brain outline and encodes no statistical information.
 """
@@ -207,10 +210,12 @@ def _compute_group_maps(data_dir):
 
 
 def _hexagon_grid_plot(ax, data_matrix, binary_matrix, cmap):
-    """Render one slice contrast as a pointy-topped hexagon grid. Fill color
-    comes from `data_matrix` via `cmap`; hexagons flagged in `binary_matrix`
-    are outlined in black. A convex hull of the non-zero hexagon centers is
-    drawn as a brain outline."""
+    """Draw one slice for exploratory visualization only.
+
+    This plot is not a quantitative analysis. Each hexagon takes its fill
+    color from `data_matrix` via `cmap`. The display mask `binary_matrix`
+    selects black outlines. The convex hull of the nonzero hexagon centers
+    traces the brain outline."""
     M, N = data_matrix.shape
     h_size = 1.0
 
@@ -263,6 +268,7 @@ def _hexagon_grid_plot(ax, data_matrix, binary_matrix, cmap):
 
 
 def main(data_dir=DATA, out_dir=HERE):
+    """Draw the exploratory voxel maps in Fig. 5a for visualization only."""
     STY = gt_init()
 
     print("fig5_a_voxel_maps: computing pixel-wise group maps (60 slices x 26 animals)...")
@@ -295,7 +301,7 @@ def main(data_dir=DATA, out_dir=HERE):
         gt_figStyle(fig, STY)
         figs.append(fig)
         gt_saveFig(fig, f"fig5_a_voxel_maps_p{pi}", out_dir)
-        print(f"  slice f={f}: sig px WT-SH={p12.sum()}, WT-GT={p13.sum()}, SH-GT={p23.sum()}")
+        print(f"  slice f={f}: outlined pixels WT-SH={p12.sum()}, WT-GT={p13.sum()}, SH-GT={p23.sum()}")
 
     return figs
 

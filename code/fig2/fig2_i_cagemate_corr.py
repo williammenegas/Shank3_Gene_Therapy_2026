@@ -73,10 +73,8 @@ def main(data_dir=DATA, out_dir=HERE):
         gt_saveFig(fig, f"fig2_i_cagemate_corr_{suffix}", out_dir)
         figs.append(fig)
 
-    print(f"control: n={wt_control.size}/{sh_control.size}/{gt_control.size}, "
-          f"means={np.nanmean(wt_control):.4f}/{np.nanmean(sh_control):.4f}/{np.nanmean(gt_control):.4f}")
-    print(f"novel:   n={wt_collect.size}/{sh_collect.size}/{gt_collect.size}, "
-          f"means={np.nanmean(wt_collect):.4f}/{np.nanmean(sh_collect):.4f}/{np.nanmean(gt_collect):.4f}")
+    print(f"control: means={np.nanmean(wt_control):.4f}/{np.nanmean(sh_control):.4f}/{np.nanmean(gt_control):.4f}")
+    print(f"novel:   means={np.nanmean(wt_collect):.4f}/{np.nanmean(sh_collect):.4f}/{np.nanmean(gt_collect):.4f}")
 
     return figs
 

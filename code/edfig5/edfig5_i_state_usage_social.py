@@ -12,7 +12,8 @@ face stimulus conditions instead of treat and object:
   * For each of 1000 animal-ID slots the matching rows are averaged across
     trials, ignoring NaN, into one 80-state usage vector. An aggregated row is
     retained only when all 80 states are non-NaN.
-  * In the SH ID vector, ID 117 is set to NaN and ID 272 is relabeled to 111.
+  * The supplied ID vectors already identify SH 111 and exclude SH 117,
+    who was misidentified during home-cage recordings. No IDs are remapped.
   * Each of the 80 states is drawn as a median point in log(WT) against
     log(SH) with gray bars spanning the x and y quartiles, colored by which of
     five behavior groups it belongs to (INDS_1 to INDS_5). A y = x reference
@@ -121,18 +122,10 @@ def _plot_with_std(ax, collect_1a, collect_1b, color, STY):
     ax.plot([x_median, x_median], [y_q1, y_q3], color=(0.5, 0.5, 0.5), lw=STY.lw.hair)
 
 
-def _fix_sh_ids(ID_SH):
-    ID_SH = np.asarray(ID_SH, dtype=float).ravel().copy()
-    ID_SH[ID_SH == 117] = np.nan
-    ID_SH[ID_SH == 272] = 111
-    return ID_SH
-
-
 def _plot_dataset(ax, mat_path, label, STY):
     S = load_struct(mat_path)
-    ID_SH = _fix_sh_ids(S.ID_SH)
     collect_wt = _collect_animal_state_usage(S.Bmat_WT, S.ID_WT)
-    collect_sh = _collect_animal_state_usage(S.Bmat_SH, ID_SH)
+    collect_sh = _collect_animal_state_usage(S.Bmat_SH, S.ID_SH)
 
     # y = x reference line, drawn first so it sits underneath the points.
     ax.plot([-9, -2], [-9, -2], "k-", lw=STY.lw.hair)

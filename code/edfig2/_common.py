@@ -15,7 +15,7 @@ from scipy import stats as _stats
 
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # .../python
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from gtstyle import gt_style, gt_pstar, gt_compare3, gt_cohenD  # noqa: E402
 
 STY = gt_style()
@@ -34,8 +34,8 @@ GROUP_COLORS = {
 def sig_stars(p, ns_label=None):
     """Significance label for a p-value; alias for gt_pstar.
 
-    Thresholds are 0.05 / 0.01 / 0.001, with '0.05' in the borderline band and
-    'n/s' otherwise. `ns_label` is accepted for call-site compatibility and is
+    Thresholds are 0.05 / 0.01 / 0.001, with two significant digits for
+    values in [0.050, 0.060) and 'n/s' otherwise. `ns_label` is accepted for call-site compatibility and is
     not used.
     """
     return gt_pstar(p)

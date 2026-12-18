@@ -1,5 +1,4 @@
-"""
-fig6_b_rescue_percent.py
+"""fig6_b_rescue_percent.py
 
 Figure 6, panel b: proportion of each SH deficit closed by gene therapy, per
 endpoint, in the test condition.
@@ -8,6 +7,10 @@ Data. marm_beh_all.mat, marm_soc_all.mat, marm_cog_all.mat and
 marm_fmri_all.mat, test-condition fields (<domain>_<group>_t), giving 16
 endpoints in four domains. Values are z-scored to WT separately within each
 condition.
+
+We used the updated cognitive measurements to recalculate the two
+effect sizes for each cognitive endpoint and the percentage of the
+deficit closed by gene therapy.
 
 Metric. For each endpoint, two Hedges' g effect sizes are computed, SH versus
 WT (the deficit) and GT versus WT (the residual), and the bar height is
@@ -69,7 +72,8 @@ def main(data_dir=DATA, out_dir=HERE):
 
     hd = [plt.Rectangle((0, 0), 1, 1, facecolor=DOMCOL[d], edgecolor="none") for d in range(4)]
     fig.legend(hd, DOMLAB, loc="lower center", ncol=4, frameon=False,
-               fontsize=STY.fs_tick, bbox_to_anchor=(0.5 + MARGIN_L / (2 * FIG_W), 0.0))
+               fontsize=STY.fs_tick, columnspacing=1.35, handlelength=1.55, handletextpad=0.5,
+               bbox_to_anchor=(0.5, 0.0))
 
     print("  deficit closed by GT (%), test condition:")
     for i, ep in enumerate(S):

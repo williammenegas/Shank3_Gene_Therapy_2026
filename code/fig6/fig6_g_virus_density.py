@@ -26,10 +26,12 @@ the remaining x ticks, behind the data.
 The x axis runs to just past 60 so that the largest single animal value,
 63.30 (hindbrain), sits inside the axis.
 
-The standard error is the sample standard deviation over the square root of
-the group size, so it is defined only for the injected group; the uninjected
-group carries no error mark, matching the published panel. No statistical
-test is applied. The script prints per-region group means and animal counts
+For each region, the standard error of the mean (SEM) is the sample
+standard deviation across animals divided by the square root of the
+group size. We show the mean plus or minus one SEM for the four injected
+animals. Both uninjected controls contribute to the control mean. Their
+SEM is defined, but the plot shows only their mean. No statistical test
+is applied. The script prints per-region group means and animal counts
 to the console.
 """
 

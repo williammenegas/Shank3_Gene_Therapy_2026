@@ -1,23 +1,25 @@
-"""
-fig6_a2_radar_test.py
+"""fig6_a2_radar_test.py
 
 Figure 6, panel a, test condition: 16-endpoint radar of group means.
 
-Data. marm_beh_all.mat, marm_soc_all.mat, marm_cog_all.mat and
-marm_fmri_all.mat, test-condition fields (<domain>_<group>_t). Figure 6's
-endpoints are stored by domain across these four shared files. Each domain
-contributes four endpoints, giving the 16 spokes; the domain name is drawn
-once at the centroid of its arc on the rim.
+We recalculated the four cognitive endpoints for the test condition
+using the updated touchscreen analyses in Fig. 4. We standardized each
+measurement using the WT mean and sample standard deviation for this
+condition and recalculated the group means and standard errors.
 
-Display. Each spoke is one endpoint. Radius is the group mean z-score, with
-larger radius meaning more WT-like, and the shaded band spans +/- one
-standard error of that mean. Values are z-scored to WT separately within each
-condition, so WT sits at 0 +/- 1 by construction in both the control and the
-test radar.
+Each spoke represents one of the 16 endpoints in marm_beh_all.mat,
+marm_soc_all.mat, marm_cog_all.mat and marm_fmri_all.mat. This panel
+uses the <domain>_<group>_t fields.
 
-Radial distance is a display convention rather than a magnitude, and the
-enclosed area is not a summary statistic, since it depends on the order of
-the spokes. The quantitative per-endpoint comparisons are in panel e.
+Each spoke shows the group mean for one endpoint. The shaded band extends
+one standard error on each side of the mean. The WT standard error is 1 /
+sqrt(n), with n specific to that spoke. Closeness to the WT reference ring
+indicates similarity to the WT mean. The enclosed area depends on the order
+of the spokes.
+
+The radial display spans -2.4 to +1.5. For behavioral endpoint 4, the
+lower edge of the SH band reaches -2.439 and is drawn at -2.4.
+The test comparisons are in Figure 6e.
 
 The panel is descriptive: no statistical test is applied, and group sizes
 vary by domain.

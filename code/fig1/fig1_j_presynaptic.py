@@ -17,7 +17,7 @@ Statistics (plateau summary): Levene's test for equal variance, then one-way
 ANOVA with Tukey-Kramer post-hoc, or Welch's ANOVA with Games-Howell where
 equal variance is rejected (POST_HOC_CORRECTION = 'levene'), with Cohen's d
 for each pair. Significance labels use the house scale: * p < 0.05,
-** p < 0.01, *** p < 0.001, the literal '0.05' for p in [0.050, 0.060), and
+** p < 0.01, *** p < 0.001, two significant digits for p in [0.050, 0.060), and
 'n/s' otherwise.
 
 Layout: both axes are placed from absolute margins (0.46 in left, 0.10 in

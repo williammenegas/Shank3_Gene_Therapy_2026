@@ -10,6 +10,11 @@ input file. Health-related euthanasia counts as an event; planned terminal
 study sacrifices are censored. Groups are WT, SHANK3 het (untreated) and
 SHANK3 with gene therapy.
 
+We used May 8, 2026 as the survival cutoff because we performed the
+analysis on that date. For some animals, the last observation may have
+been recorded the previous day, May 7, 2026. We observed no unplanned
+deaths among GT-injected animals after the cutoff.
+
 Statistics. Kaplan-Meier product-limit estimator: at each observed event time
 survival is multiplied by 1 - d/at_risk, where d is the number of events at
 that time and at_risk the number of animals still under observation. Censored
@@ -34,6 +39,7 @@ from matplotlib.ticker import FixedLocator, FixedFormatter
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from gtstyle import central_output_dir  # noqa: E402
+from gtstyle.plotting import save_pdf_eps  # noqa: E402
 from gtstyle import gt_init, gt_style  # noqa: E402
 
 STY = gt_style()
@@ -181,7 +187,7 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), show=False):
     os.makedirs(out_dir, exist_ok=True)
     p1 = os.path.join(out_dir, "fig6_j_survival.png")
     fig.savefig(p1, dpi=300, facecolor="w")
-    fig.savefig(p1.replace(".png", ".pdf"), facecolor="w")   # vector PDF for figure assembly
+    save_pdf_eps(fig, p1.replace(".png", ".pdf"), facecolor="w")   # vector PDF for figure assembly
     print(f"Saved: {p1}")
 
     print(f"\n{'Group':<30s}  {'n':>5s}  {'Events':>6s}  {'S(t)':>10s}")

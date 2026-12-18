@@ -1,5 +1,4 @@
-"""
-fig6_f_correlations.py
+"""fig6_f_correlations.py
 
 Figure 6, panel f, correlation matrices: the correlation structure among
 endpoints within each domain, test condition.
@@ -8,11 +7,12 @@ Data. marm_beh_all.mat, marm_soc_all.mat, marm_cog_all.mat and
 marm_fmri_all.mat, test-condition fields (<domain>_<group>_t). Values are
 z-scored to WT separately within each condition.
 
-Quantity. Pearson correlation between each pair of the four endpoints of a
-domain, pooled across the three groups and computed pairwise-complete, with a
-correlation formed only where more than three animals have both endpoints.
-The lower triangle and the diagonal are drawn; the largest absolute
-off-diagonal correlation is printed in each title.
+We recalculated Pearson correlations after updating and standardizing
+the cognitive endpoints. Within each domain, we pooled the three groups
+and used the animals with both measurements for each pair of endpoints.
+A correlation required at least four such observations. The plot shows
+the lower triangle and diagonal. Each title reports the largest absolute
+off-diagonal correlation in that domain.
 
 These matrices set the context for the link score in panels c and d: because
 endpoints within a domain are correlated, a plain average over endpoints
@@ -46,8 +46,8 @@ def main(data_dir=DATA, out_dir=HERE):
     STY.fs_cell = 6
 
     PAN = 1.20
-    MARGIN_L, MARGIN_R, MARGIN_B, MARGIN_T = 0.42, 0.10, 0.58, 0.34
-    PAN_GAP = 0.22
+    MARGIN_L, MARGIN_R, MARGIN_B, MARGIN_T = 0.46, 0.15, 0.84, 0.39
+    PAN_GAP = 0.47
     FIG_W = MARGIN_L + 4 * PAN + 3 * PAN_GAP + MARGIN_R
     FIG_H = MARGIN_B + PAN + MARGIN_T
 
@@ -67,7 +67,7 @@ def main(data_dir=DATA, out_dir=HERE):
         mx[d] = np.max(np.abs(off))
         print(f"  {DOMLAB[d]:<10} max |r| = {mx[d]:.2f}")
 
-    axcb = fig.add_axes([MARGIN_L / FIG_W, (MARGIN_B - 0.30) / FIG_H,
+    axcb = fig.add_axes([MARGIN_L / FIG_W, (MARGIN_B - 0.50) / FIG_H,
                           (4 * PAN + 3 * PAN_GAP) / FIG_W, 0.10 / FIG_H])
     local_corrbar(axcb, STY)
 

@@ -1,26 +1,28 @@
-"""
-fig4_d_task_efficiency.py
+"""Fig. 4d. Mean efficiency on the moving-box and working-memory tasks.
 
-Figure 4, panel d: reward rate on touchscreen tasks 4 and 5 combined
-(WT, SH, GT).
+We recalculated efficiency after correcting the session-loading errors
+described in Fig. 4c. Partially completed trials contribute to the counts.
+For each animal and task, we combined sessions with at least five touches.
+Efficiency is 1 - sum(count_a) / sum(count_b). The counts refer to trials
+with a touch in the last and first columns, respectively, in Zenodo's
+fig4/1_efficiency/efficiency_per_session.csv.
 
-Data. t_efficiency_type4_data.mat and t_efficiency_type5_data.mat, fields
-eff_wt / eff_sh / eff_gt (1000-slot NaN-padded per-animal vectors). The
-script centers each task by subtracting that task's own WT mean, then
-averages the two centered tasks within animal, so the plotted quantity is
-reward rate relative to WT, pooled over tasks 4 and 5.
+The files t_efficiency_type4_data.mat and t_efficiency_type5_data.mat
+store eff_wt, eff_sh and eff_gt as 1,000-slot vectors indexed by animal ID.
+We subtracted each task's WT mean and averaged the available centered
+values for each animal. Both tasks have equal weight. An animal with
+only one task contributes its value for that task.
 
-Display. The shared gt_colorboxplot helper draws one box per group (median,
-quartiles, whiskers at 0.75*IQR) with jittered individual animals.
+The y-axis limits of -0.4 to 0.4 clip the point for WT 203. The full
+value contributes to the box plot and the statistical analysis.
 
-Statistics. The shared three-group test (gt_boxsig): Levene-gated one-way
-ANOVA (Welch when variances are unequal) with Tukey-Kramer post-hoc.
-Pairwise brackets are drawn only when the omnibus test is significant. The
-script applies the test after setting the y limits, so the brackets sit
-inside the axis.
+The boxes show the median and quartiles. Whiskers extend to the most
+extreme values within 0.75 times the interquartile range of each box edge.
+Each point represents one animal. Horizontal jitter varies between runs.
 
-Point jitter is unseeded, so horizontal offsets of individual animals differ
-slightly between runs.
+The three-group comparison uses one-way ANOVA with Tukey-Kramer tests
+or, if Levene's test rejects equal variances, Welch ANOVA with Games-Howell
+tests. Pairwise brackets are shown only for a significant omnibus test.
 """
 
 import os
@@ -35,6 +37,12 @@ DATA = os.path.join(HERE, "..", "..", "data", "fig4", "fig4_d_task_efficiency")
 
 
 def main(data_dir=DATA, out_dir=HERE):
+    """Draw the task 4+5 reward-rate box plot.
+
+    One value lies outside the y limits [-0.4, 0.4]: WT 203, 0.4076. Its marker
+    is clipped when plotted, but the value is included in the statistical
+    analysis and the box-plot construction.
+    """
     STY = gt_init()
     rng = np.random.default_rng()
 

@@ -57,11 +57,33 @@ directly in the figure's folder, and those scripts name one level less:
 DATA = os.path.join(HERE, "..", "..", "data", "edfig1")
 ```
 
-Each distinct file content is stored once, in the folder of the first panel
-that uses it in figure order. A panel that reads a file owned by another
+A panel that reads a file owned by another
 panel points at that panel's folder, so a few scripts carry a second named
 constant (`DATA_HLABEL`, `DATA_STATE`, ...) alongside `DATA`; the file each
 constant serves is named at the call site.
+
+## Study design
+
+We collected data from all animals available while each assay was running.
+Each assay therefore has its own subset of animals. Some animals contributed
+home-cage observations but were too young for adult pair testing or fMRI
+before the study ended. Others were too old for the behavioral assays and
+contributed only sleep or fMRI data.
+
+For the main combined score and model, we used one observation per animal
+within each treatment group. An observation had to include measurements from
+at least two of four domains (behavioral, social, cognitive and fMRI). This
+limited the influence of animals with only a few measurements. The individual
+domain models use the available data for that domain.
+
+Four SHANK3 animals (102, 107, 110 and 113) contributed observations both
+before treatment (SH) and after treatment (GT). With only four animals we
+lacked power for a paired before-and-after test and did not perform one.
+Two additional SHANK3 animals received miniSHANK3 after their main study
+data had been collected, for biodistribution analysis. They contributed to
+the SH group in the main study and the GT group for biodistribution. Of the
+four euthanized animals in the GT group, two contributed biodistribution data
+and two contributed single-nucleus RNA sequencing data.
 
 ## Statistics
 
@@ -73,35 +95,29 @@ Group comparisons are made using `gtstyle.stats`:
   is rejected at p < 0.05.
 - `gt_compare3_np` - Kruskal-Wallis with Mann-Whitney post-hoc, for endpoints
   not assumed normal.
-- `gt_hedges` - Hedges' g with the small-sample correction and a bootstrap 95%
-  confidence interval.
+- `gt_hedges` - Hedges' g with the small-sample correction.
 
 Figure 6 and Extended Data Fig. 9 use permutation p-values with
-Benjamini-Hochberg FDR across the 16 endpoints within each contrast, and a
-ridge-penalized logistic classifier fit on the wild-type versus mutant contrast
-with treated animals held out.
+Benjamini–Hochberg correction across 16 endpoints per contrast. Their
+animal-level inputs retain both members of WT pairs. The cage is the unit
+of measurement for velocity similarity and call probability. Both WT
+cagemates can therefore have the same value in their individual records.
+The tests do not adjust for this within-cage dependence or for repeat
+observations across treatment groups.
 
-Sample sizes vary by endpoint and each panel prints its own n (number of
-animals).
+In Fig. 3f,l and ED Fig. 6f, each eligible WT pair contributes once under
+the lower animal ID. A mixed pair contributes through its SH or GT member.
+Sample sizes vary by endpoint.
 
-## Notes
-
-- Figures are designed in Arial. Without it, `gtstyle` falls back to Liberation
-  Sans, which is metric-compatible, and prints a notice.
-- `fig4/fig4_i_glmhmm.py` and `edfig7/edfig7_g_glmhmm.py` use frozen GLM-HMMs,
-  fitted in v17 and stored as `glmhmm_model_v17.mat` in their data folders
-  (`beta`, `A`, `pi0`). The models are not refit: in v18, duplicated
-  touchscreen sessions were removed from the 0/1 touch sequences
-  (`center_data.mat`) and the corrected sequences were scored with the frozen
-  models. Both scripts plot from the stored per-animal state probabilities by
-  default; `GT_RESCORE=1` first scores `center_data.mat` with the frozen model
-  and rewrites the state-probability files and the occupancy inputs of Fig. 4j
-  and Extended Data Fig. 7h (`state3.mat`, `state3_control.mat`), which takes
-  seconds. `fig4_g_touch_distributions.py` and
-  `edfig7_e_touch_distributions.py` plot their example animals' stored state
-  lines.
-- Cross-validation folds in the classifier panels are unseeded, so
-  cross-validated AUROC varies slightly between runs.
+Figure 6 and Extended Data Fig. 10 use five-fold cross-validation. Both
+members of each WT pair are assigned to the same fold. Feature
+means and standard deviations are estimated in the training fold and applied
+to its held-out observations. In Fig. 6, the ridge logistic classifier trains
+on WT and SH observations. The displayed WT and SH link scores use the full
+fit. Each GT score averages predictions from five fits. GT observations are
+excluded from supervised fitting, although an earlier SH observation from
+the same animal can be in training. Cross-validation estimates discrimination
+between WT and SH observations.
 
 ## Related repositories
 

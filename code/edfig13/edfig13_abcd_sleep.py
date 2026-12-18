@@ -1,11 +1,11 @@
 """
 edfig13_abcd_sleep.py -- Extended Data Fig. 13, panels a to d.
 
-Circadian activity and the fraction of time active during the sleep and wake
+Circadian activity and activity scores during the sleep and wake
 phases, in WT, SH and GT animals.
 
-DATA. sleep_measurement.mat, holding the raw running-wheel counts (y_running),
-the phase-aligned 24 h profile (z_running, 17281 bins of 5 s), its
+DATA. sleep_measurement.mat, holding the raw activity counts (y_running),
+the phase-aligned 24 h profile (z_running, 17280 bins of 5 s), its
 per-group normalized forms and the animal identifiers.
 
 GROUP ASSIGNMENT.
@@ -13,12 +13,15 @@ GROUP ASSIGNMENT.
     SH: identifier below 200 with the gene-therapy flag clear
     GT: identifier below 200 with the gene-therapy flag set
 
-PHASE WINDOWS, as bin ranges of the phase-centered 24 h profile:
-    late wake    bins 1 to 4300        early sleep  bins 4300 to 7200
-    late sleep   bins 7200 to 13000    early wake   bins 13000 to the end
-The sleep measure sums the early and late sleep windows and the wake measure
-sums the early and late wake windows. Fraction active is the proportion of
-bins in a window exceeding 5 counts.
+PHASE WINDOWS. An off-by-one error in the alignment of the 24-hour activity
+profile was corrected by changing the source bin used at the duplicated clock
+position from bin 2881 to bin 2882. This reduced the daily profile from
+17,281 to 17,280 five-second bins. Each activity score adds two fractions of
+unnormalized bins with counts above five.
+Wake uses bins 1–4299 and 12999–17280. Sleep uses 4299–7199 and 7199–12999.
+Both ends of each interval are included, so boundary bins are shared.
+Each score ranges from 0 to 2. The normalized profiles used for the heatmap
+and time course divide each row by the mean of its nonzero bins.
 
 WHAT IS PLOTTED. Five figures:
   edfig13_abcd_sleep_raw_example
@@ -30,7 +33,7 @@ WHAT IS PLOTTED. Five figures:
                      the group mean as a line and a band of one standard
                      error, with the early and late sleep windows shaded.
   edfig13_abcd_sleep_frac_wake
-                     the wake-phase fraction active, as a box plot with
+                     the wake activity score, as a box plot with
                      jittered points, WT against SH against GT.
   edfig13_abcd_sleep_frac_sleep
                      the same for the sleep phase.
@@ -38,7 +41,7 @@ WHAT IS PLOTTED. Five figures:
                      normalized activity by animal, one row per animal,
                      grouped into blocks on a white-to-group-color scale.
 
-STATISTICS. The two fraction-active panels apply the three-group comparison
+STATISTICS. The two activity-score panels apply the three-group comparison
 with brackets from gt_boxsig: Levene's test for homogeneity of variance, then
 one-way ANOVA with Tukey-Kramer when equal variance holds or Welch's ANOVA
 with Games-Howell when it is rejected, with pairwise brackets drawn only when
@@ -56,12 +59,12 @@ import sys
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches
-from scipy import stats as sstats
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.dirname(HERE))
 from gtstyle import central_output_dir  # noqa: E402
+from gtstyle.plotting import save_pdf_eps  # noqa: E402
 from gtstyle import (gt_init, loadmat, gt_style, gt_boxscatter_figure,  # noqa: E402
                      gt_colorboxplot, gt_boxsig, gt_axes, gt_color_xticklabels,
                      gt_figStyle, gt_saveFig)
@@ -126,43 +129,26 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7, show=False
 
     z = np.asarray(D["z_running"], dtype=float)   # animals x time bins
 
-    def _win_mean(a, i0, i1):
-        """Mean activity per animal over bins i0 to i1 inclusive, 1-based."""
-        seg = a[:, i0 - 1:i1]
-        return np.nanmean(seg, axis=1)
+    if z.shape != (n_animals, 17280) or n_pts != 17280:
+        raise ValueError("Expected 17,280 aligned five-second bins per recording")
 
-    def _win_frac(a, i0, i1, thresh=5):
-        """Fraction of bins i0 to i1 inclusive, 1-based, exceeding thresh
-        counts, per animal."""
-        seg = a[:, i0 - 1:i1]
-        with np.errstate(invalid="ignore"):
-            return np.nanmean(seg > thresh, axis=1)
+    def active(first, last):
+        """Proportion over one-based inclusive bins in unnormalized counts."""
+        return (z[:, first - 1:last] > 5).mean(axis=1)
 
-    early_sleep = _win_mean(z, 4300, 7200)
-    late_sleep = _win_mean(z, 7200, 13000)
-    early_wake = _win_mean(z, 13000, n_pts)
-    late_wake = _win_mean(z, 1, 4300)
-
-    early_sleep_1 = _win_frac(z, 4300, 7200)
-    late_sleep_1 = _win_frac(z, 7200, 13000)
-    early_wake_1 = _win_frac(z, 13000, n_pts)
-    late_wake_1 = _win_frac(z, 1, 4300)
-
-    sleep_v = early_sleep + late_sleep
-    wake_v = early_wake + late_wake
-    sleep_1 = early_sleep_1 + late_sleep_1
-    wake_1 = early_wake_1 + late_wake_1
+    wake_1 = active(1, 4299) + active(12999, 17280)
+    sleep_1 = active(4299, 7199) + active(7199, 12999)
 
     os.makedirs(out_dir, exist_ok=True)
     saved = []
 
     def _save(fig, name):
-        """Write the figure as PNG and PDF. The PDF dpi applies only to the
+        """Write PNG, PDF and EPS. The PDF dpi applies only to the
         rasterized dense traces; axes, text and thin lines stay vector."""
         p1 = os.path.join(out_dir, name + ".png")
         fig.savefig(p1, dpi=200, facecolor="w")
         p2 = os.path.join(out_dir, name + ".pdf")
-        fig.savefig(p2, facecolor="w", dpi=300)
+        save_pdf_eps(fig, p2, facecolor="w", dpi=300)
         print(f"  saved {p1}")
         saved.append(p1)
 
@@ -228,12 +214,12 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7, show=False
     # 24 h activity time course. Sized so its text and line weights match the
     # box panels when the two are placed together at final size.
     fig1, ax1 = plt.subplots(figsize=(4.9, 1.9))
-    t_hrs = np.linspace(0, 24, n_pts)
+    t_hrs = np.arange(n_pts) * (24.0 / n_pts)
     smooth_win = 60
 
     yl_tmp = (0, 4)
-    t_es = np.array([4300, 7200]) / n_pts * 24
-    t_ls = np.array([7200, 13000]) / n_pts * 24
+    t_es = np.array([4299 - 1, 7199]) / n_pts * 24
+    t_ls = np.array([7199 - 1, 12999]) / n_pts * 24
     ax1.fill([t_es[0], t_es[0], t_es[1], t_es[1]], [0, yl_tmp[1], yl_tmp[1], 0],
              color=(0.92, 0.92, 0.92), edgecolor="none", zorder=0)
     ax1.fill([t_ls[0], t_ls[0], t_ls[1], t_ls[1]], [0, yl_tmp[1], yl_tmp[1], 0],
@@ -277,7 +263,7 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7, show=False
     fig1.tight_layout()
     _save(fig1, "edfig13_abcd_sleep_timecourse")
 
-    # Fraction of time active, one box + scatter panel per phase.
+    # Activity scores, one box + scatter panel per phase.
     for vals, ttl, name in [(wake_1, "Wake", "edfig13_abcd_sleep_frac_wake"),
                             (sleep_1, "Sleep", "edfig13_abcd_sleep_frac_sleep")]:
         grp_vals = [vals[grp == g] for g in (1, 2, 3)]
@@ -290,8 +276,9 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7, show=False
         ax2.set_xticklabels(GROUP_LABELS)
         ax2.set_xlim(0.5, 3.5)
         ax2.set_ylim(lo - 0.10 * span, hi + 0.30 * span)
-        gt_boxsig(ax2, STY)   # three-group comparison and brackets
-        ax2.set_ylabel("Average activity", fontname=STY.font.name, fontsize=STY.font.lab)
+        comparison = gt_boxsig(ax2, STY)
+        print(f"{ttl} activity score, omnibus p={comparison['p_anova']:.8g}")
+        ax2.set_ylabel(f"{ttl} activity score", fontname=STY.font.name, fontsize=STY.font.lab)
         gt_axes(ax2, STY)
         gt_color_xticklabels(ax2, STY)
         gt_figStyle(fig2, STY)
@@ -330,7 +317,7 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7, show=False
         cmap_g = np.stack([np.linspace(1, target[c], 256) for c in range(3)], axis=1)
         from matplotlib.colors import ListedColormap
         im = ax4.imshow(data_g, aspect="auto", cmap=ListedColormap(cmap_g),
-                        vmin=0, vmax=5, extent=[t_hrs[0], t_hrs[-1], n_g, 0])
+                        vmin=0, vmax=5, extent=[0, 24, n_g, 0])
         ax4.set_ylabel(f"{label} (n={n_g})", fontsize=STY.font.lab, fontweight="bold", color=target)
         ax4.set_yticks([])
         # Uniform 7 pt tick and body text, as elsewhere in the set.

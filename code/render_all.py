@@ -15,9 +15,9 @@ through gt_saveFig. The exit status is non-zero if any panel failed.
 
 fig4/fig4_i_glmhmm.py and edfig7/edfig7_g_glmhmm.py plot GLM-HMM state
 probabilities that are stored in data, so they render in seconds like every
-other panel. The GLM-HMMs are frozen (glmhmm_model_v17.mat); GT_RESCORE=1 scores
-the 0/1 touch sequences stored beside them (center_data.mat) with the frozen
-model and overwrites the stored states before plotting.
+other panel. Setting GT_RESCORE=1 scores the 0/1 touch sequences stored in
+center_data.mat with the fitted models and overwrites the stored states
+before plotting.
 """
 import argparse, os, subprocess, sys, time
 

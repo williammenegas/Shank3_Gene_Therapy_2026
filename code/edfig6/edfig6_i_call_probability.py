@@ -1,19 +1,25 @@
-"""Extended Data Figure 6, panel i: call probability, WT/SH/GT.
+"""Extended Data Figure 6, panel i. Neutral behavioral state usage in
+the WT, SH and GT groups.
 
-Data: `state_usage_data.mat`, variables `wt12`, `sh12` and `gt12`, per-animal
-vectors of 1000 slots. The plotted quantity is the complement of each value,
-1 - usage.
+Neutral encompasses all behavioral states other than approach and avoidance.
+The plot shows the percentage of time each animal spent in neutral states.
+
+    100 × (1 − approach fraction − avoidance fraction)
+
+The file `state_usage_data.mat` stores the sum of the approach and avoidance
+fractions for each animal in three 1,000-slot vectors (`wt12`, `sh12` and
+`gt12`).
 
 Plot: box and density-jittered scatter, one group per x position (WT, SH, GT),
 figure size 1.821 x 2.000 in. Boxes show the median and quartiles, and
 whiskers extend to the most extreme value within 0.75 x IQR of the box edge.
-The y axis is fixed to [0.9, 1].
+The y-axis limits are 90% to 100%.
 
 Statistics: the three-group comparison drawn by gt_boxsig, i.e. a one-way
 ANOVA (Welch's ANOVA when Levene's test rejects equal variance) with
 Tukey-Kramer (or Games-Howell) post-hoc contrasts. Pairwise brackets appear
 only when the omnibus test is significant; otherwise the panel is annotated
-'ANOVA n/s'. The script prints counts and group means at run time.
+'ANOVA n/s'. The script prints group means at run time.
 
 The scatter jitter is unseeded, so the horizontal offsets of individual points
 differ between runs.
@@ -52,8 +58,7 @@ def main(data_dir=DATA, out_dir=HERE):
     gt_figStyle(fig, STY)
     gt_saveFig(fig, "edfig6_i_call_probability", out_dir)
 
-    print(f"n = {r1.size}/{r2.size}/{r3.size}, "
-          f"means = {np.nanmean(r1):.4f}/{np.nanmean(r2):.4f}/{np.nanmean(r3):.4f}")
+    print(f"means = {np.nanmean(r1):.4f}/{np.nanmean(r2):.4f}/{np.nanmean(r3):.4f}")
 
     return fig
 

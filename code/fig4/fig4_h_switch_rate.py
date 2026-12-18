@@ -1,26 +1,38 @@
-"""
-fig4_h_switch_rate.py
+"""Fig. 4h. Stay rate in the center on tasks 1, 4 and 5.
 
-Figure 4, panel h: probability of staying in the center state between
-consecutive touches (WT, SH, GT).
+We set each task’s center boundary using the position and size of the
+central stimulus. A touch is central when 1 - |y| exceeds 0.15 on
+task 1 or 0.25 on tasks 4 and 5. The vertical coordinate is x_user on
+task 1 and y_user on tasks 4 and 5. Values
+below the boundary indicate edge touches. Masked positions and exact
+boundary ties are left unclassified.
 
-Data. Fields wt_center / sh_center / gt_center of center_type1_data.mat,
-center_type4_data.mat and center_type5_data.mat (one file per session type):
-one row per animal (1000-slot axis), one value per touch, 1 for a touch in the
-tablet center and 0 for a touch at the periphery, the animal's sessions joined
-end to end, NaN only after its last touch. An animal's stay rate on a session
-type is its number of consecutive center-center pairs divided by its number of
-touches; the script averages the three session types within animal.
+The stay rate is the probability that the next classified touch is also
+in the center, given that the current touch is in the center. We divided
+the number of center-to-center pairs by the number of central touches
+with a subsequent classified touch in the same session. The last touch
+cannot start a pair.
 
-Display. One box per group (median, quartiles, whiskers at 0.75*IQR) with
-jittered individual animals, drawn by the shared gt_colorboxplot helper.
+We averaged the session stay rates for each animal, giving equal weight
+to sessions with at least 10 classified touches and a defined stay rate.
+A session with no central touch followed by another classified touch has
+no defined stay rate.
 
-Statistics. The shared three-group test (gt_boxsig): Levene-gated one-way
-ANOVA (Welch when variances are unequal) with Tukey-Kramer post-hoc.
-Pairwise brackets are drawn only when the omnibus test is significant.
+The center_type<t>_data.mat files store one row per animal. For each
+group (wt, sh or gt), <group>_center codes center as 1, edge as 0 and
+unclassified touches as NaN. <group>_session numbers sessions from 1
+within each animal and task. Unused positions are NaN.
 
-Point jitter is unseeded, so horizontal offsets of individual animals differ
-slightly between runs.
+The labeled y-axis ticks run from 0.4 to 1.0, with space above for test
+annotations.
+
+The boxes show the median and quartiles. Whiskers extend to the most
+extreme values within 0.75 times the interquartile range of each box edge.
+Each point represents one animal. Horizontal jitter varies between runs.
+
+The three-group comparison uses one-way ANOVA with Tukey-Kramer tests
+or, if Levene's test rejects equal variances, Welch ANOVA with Games-Howell
+tests. Pairwise brackets are shown only for a significant omnibus test.
 """
 
 import os
@@ -36,42 +48,68 @@ DATA = os.path.join(HERE, "..", "..", "data", "fig4", "fig4_h_switch_rate")
 TYPE_FILES = ["center_type1_data.mat", "center_type4_data.mat", "center_type5_data.mat"]
 
 
-def stay_rate(rows):
-    """Per animal (row): consecutive center-center pairs / touches; NaN without touches."""
-    rows = np.asarray(rows, dtype=float)
-    out = np.full(rows.shape[0], np.nan)
-    for a in range(rows.shape[0]):
-        c = rows[a][~np.isnan(rows[a])]
-        if c.size:
-            out[a] = np.sum((c[:-1] == 1) & (c[1:] == 1)) / c.size
+MIN_TOUCHES = 10   # a session counts only with at least this many classified touches
+
+
+def stay_rate(f):
+    """One session: the probability that a central touch is followed by another central touch.
+    Unclassified touches are removed first; the consecutive center-center pairs are divided by
+    the central touches that had another touch after them (every central touch but the
+    session's last touch, which has no touch after it). NaN when there is no such touch."""
+    c = np.asarray(f, dtype=float)
+    c = c[~np.isnan(c)]
+    n_from = np.sum(c[:-1] == 1)
+    if n_from == 0:
+        return np.nan
+    return np.sum((c[:-1] == 1) & (c[1:] == 1)) / n_from
+
+
+def session_values(center, session, stat):
+    """Per animal (1000-slot axis), the value of `stat` for each of its sessions with at
+    least MIN_TOUCHES classified touches and a value (sessions where it is NaN are left out)."""
+    center = np.asarray(center, dtype=float)
+    session = np.asarray(session, dtype=float)
+    out = [[] for _ in range(center.shape[0])]
+    for a in range(center.shape[0]):
+        s = session[a]
+        for k in np.unique(s[~np.isnan(s)]):
+            f = center[a, s == k]
+            if np.sum(~np.isnan(f)) >= MIN_TOUCHES:
+                v = stat(f)
+                if np.isfinite(v):
+                    out[a].append(v)
     return out
+
+
+def per_animal(files, group, stat):
+    """An animal's value: the mean over all of its sessions in `files`, every session counting
+    the same; NaN for an animal with no session over the floor."""
+    vals = [[] for _ in range(1000)]
+    for S in files:
+        rows = session_values(getattr(S, f"{group}_center"), getattr(S, f"{group}_session"), stat)
+        for a, v in enumerate(rows):
+            vals[a].extend(v)
+    return np.array([np.mean(v) if v else np.nan for v in vals])
 
 
 def main(data_dir=DATA, out_dir=HERE):
     STY = gt_init()
     rng = np.random.default_rng()
 
-    wt_cols, sh_cols, gt_cols = [], [], []
-    for fn in TYPE_FILES:
-        S = load_struct(os.path.join(data_dir, fn))
-        wt_cols.append(stay_rate(S.wt_center))
-        sh_cols.append(stay_rate(S.sh_center))
-        gt_cols.append(stay_rate(S.gt_center))
-
-    with np.errstate(invalid="ignore"):
-        r1 = np.nanmean(np.column_stack(wt_cols), axis=1)
-        r2 = np.nanmean(np.column_stack(sh_cols), axis=1)
-        r3 = np.nanmean(np.column_stack(gt_cols), axis=1)
+    files = [load_struct(os.path.join(data_dir, fn)) for fn in TYPE_FILES]
+    r1, r2, r3 = (per_animal(files, g, stay_rate) for g in ("wt", "sh", "gt"))
 
     fig, ax = gt_boxscatter_figure(STY)
     gt_colorboxplot(ax, [r1, r2, r3], STY, rng=rng)
     ax.set_xticks([1, 2, 3])
     ax.set_xticklabels(["WT", "SH", "GT"])
     ax.set_xlim(0.5, 3.5)
-    ax.set_ylim(0.0, 1.0)
+    ax.set_ylim(0.4, 1.1)       # axis 0.4-1.0; the room above it holds the test marks
+    ax.set_yticks([0.4, 0.6, 0.8, 1.0])
     gt_boxsig(ax, STY)          # house 3-group test, drawn after ylim
     ax.set_ylabel("Stay rate in center", fontname=STY.font.name, fontsize=STY.font.lab)
-    gt_axes(ax, STY)
+    gt_axes(ax, STY, matlab_ticks=False)   # keep the 0.4-1.0 ticks set above
+    ax.spines["left"].set_bounds(0.4, 1.0)
     gt_color_xticklabels(ax, STY)
     gt_figStyle(fig, STY)
     gt_saveFig(fig, "fig4_h_switch_rate", out_dir)

@@ -13,8 +13,9 @@ matching rows remains all-NaN. An aggregated row is retained only when all 80
 states are non-NaN, otherwise the whole row is discarded. The result is
 `collect_wt` and `collect_sh`, each 1000 slots x 80 states.
 
-Data selection: in the SH ID vector, the script sets ID 117 to NaN and
-relabels ID 272 to 111 before aggregation.
+The deposited ID vectors already identify SH 111. SH 117 was excluded
+because the animal was misidentified during home-cage recordings.
+Animal IDs are used directly, without reassignment at plotting time.
 
 Plot: for each of the 80 states, log(collect_wt) against log(collect_sh) is
 summarized as a median point with a gray horizontal bar spanning the x
@@ -131,18 +132,10 @@ def _plot_with_std(ax, collect_1a, collect_1b, color, STY):
     ax.plot([x_median, x_median], [y_q1, y_q3], color=(0.5, 0.5, 0.5), lw=STY.lw.hair)
 
 
-def _fix_sh_ids(ID_SH):
-    ID_SH = np.asarray(ID_SH, dtype=float).ravel().copy()
-    ID_SH[ID_SH == 117] = np.nan
-    ID_SH[ID_SH == 272] = 111
-    return ID_SH
-
-
 def _plot_dataset(ax, mat_path, label, STY):
     S = load_struct(mat_path)
-    ID_SH = _fix_sh_ids(S.ID_SH)
     collect_wt = _collect_animal_state_usage(S.Bmat_WT, S.ID_WT)
-    collect_sh = _collect_animal_state_usage(S.Bmat_SH, ID_SH)
+    collect_sh = _collect_animal_state_usage(S.Bmat_SH, S.ID_SH)
 
     # y = x reference line, drawn first so it sits underneath the points.
     ax.plot([-9, -2], [-9, -2], "k-", lw=STY.lw.hair)

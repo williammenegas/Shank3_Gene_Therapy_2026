@@ -4,8 +4,9 @@ Figure 3, panel i: neutral behavioral-state usage.
 One box-and-scatter plot, groups WT / SH / GT. The script plots one minus each
 animal's fraction of session time in the approach and avoid states, i.e. the
 fraction of time in every other state, as a box (median, quartiles and
-whiskers) with a jittered scatter of individual animals over it. y limits
-[0.9, 1.0].
+whiskers) with a jittered scatter of individual animals over it. The y-axis
+limits are 90% to 100%. The lower limit clips one SH value below 90%. The
+full value is included in the calculations.
 
 Statistics: Levene's test for equal variance, then one-way ANOVA with
 Tukey-Kramer post-hoc, or Welch's ANOVA with Games-Howell where equal
@@ -50,8 +51,7 @@ def main(data_dir=DATA, out_dir=HERE):
     gt_figStyle(fig, STY)
     gt_saveFig(fig, "fig3_i_approach_index", out_dir)
 
-    print(f"n = {r1.size}/{r2.size}/{r3.size}, "
-          f"means = {np.nanmean(r1):.4f}/{np.nanmean(r2):.4f}/{np.nanmean(r3):.4f}")
+    print(f"means = {np.nanmean(r1):.4f}/{np.nanmean(r2):.4f}/{np.nanmean(r3):.4f}")
 
     return fig
 

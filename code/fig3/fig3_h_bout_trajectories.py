@@ -12,14 +12,15 @@ genotype, and approach/avoid state usage on day 3 versus day 5 of pairing.
      line with start and end markers, in three tiles (approach, avoid,
      neutral) on the shared axis box AXIS_BOX.
 
-  2. Approach/avoid state usage on day 3 versus day 5, two figures. The
-     script plots each animal's fraction of session time in the approach-like
-     state group and, separately, the avoid-like state group, on the two days.
+  2. Approach and avoidance on day 3 and day 5 of pairing, shown in
+     separate figures. The stored values are fractions of analyzed
+     frames. The script multiplies them by 100 and displays percentages
+     on a scale from 0 to 7.5% for both figures.
      Each animal's two days are joined by a faint line drawn through its own
      jittered points, with a black median and interquartile-range marker at
      each un-jittered column center. The three genotypes are separated
      horizontally, with the two days 2 x-units apart within a genotype and a
-     wider gap between genotypes. y limits [0, 0.075].
+     wider gap between genotypes.
 
 Statistics: the bout-trajectory tiles carry no test. On the day 3 versus
 day 5 figures, day is a within-animal contrast, so each genotype carries a

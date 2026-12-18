@@ -6,12 +6,13 @@ For one example WT, SH and GT animal (IDs 238, 119 and 115 in the
 condition 1, 2 and 3 arrays), the frame-by-frame 80-state ethogram label is
 collapsed into two binary indicators: INDS_1, the climbing and alone states,
 and INDS_2, the social and active states (near other, moving, facing other).
-A third indicator marks frames in which the Dist array is below 150. The
-three indicators are averaged over non-overlapping windows of WINDOW frames
-(1 min at 60 fps), and the panel plots the first N_WINDOWS window means of
-the social/active fraction against the close-proximity fraction, with a
-dashed gray ordinary-least-squares fit line. Axes are square and are set per
-animal in EXAMPLES.
+A third indicator marks frames in which the Dist array is below 150.
+We average all three indicators over 3,601 frames per window. Windows
+start every 3,600 frames (one minute at 60 fps), so adjacent windows
+share one frame. For each example, the plot shows up to the first 60
+window means of the social/active fraction against the close-proximity
+fraction. The dashed gray line is an ordinary least-squares fit. The
+square axes are set for each animal in EXAMPLES.
 
 The fit line and the Pearson correlation are display and reporting values;
 no hypothesis test is applied.
@@ -49,7 +50,7 @@ INDS_2 = [36, 37, 38, 39,
           44, 45, 46, 47, 48, 49, 50, 51, 52, 58, 59,
           60, 61, 63, 64, 65]
 
-WINDOW = 3600        # frames per averaging window (1 min at 60 fps)
+WINDOW = 3600        # stride in frames (1 min at 60 fps), with both endpoints included
 N_WINDOWS = 60       # windows plotted per animal
 
 # (condition index, animal ID, genotype label, axis limits)

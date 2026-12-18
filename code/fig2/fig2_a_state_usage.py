@@ -2,12 +2,16 @@
 Figure 2, panel a: behavioral-state usage, one plot per genotype
 (WT, SH, GT).
 
-Marmoset behavior is discretized into 80 clustered states. State identity
-1-80 uses the same numbering in every panel of Figures 2 and 3 that
-references `hlabel`. The state-usage matrices are (sessions x 80) fractions
-of frames each session spent in each state; the panel plots the
-across-session mean usage of each state as a bar, with the y axis fixed to
-[0, 0.075].
+Figure_2a_data.mat stores a 1,000 by 80 matrix for each group. Rows
+use one-based animal IDs and unused slots contain NaNs. For ages 4 to
+20 months inclusive, each recording contributes its fractions of valid
+state labels (1 to 80) over complete hours from the start, or over all
+recorded frames for durations under one hour. Each hour has 216,000
+frames at 60 Hz. We average recordings equally within animals, then
+animals equally within groups. Adults and WT animals housed with SH or
+GT animals are excluded from the WT group.
+
+Each bar shows the group mean as a percentage on a 0 to 7.5% axis.
 
 Each state keeps the same color in every panel built on this ethogram
 (2a, 2d, 2g, 3g). The palette is 17 RGB anchors interpolated to 80 colors

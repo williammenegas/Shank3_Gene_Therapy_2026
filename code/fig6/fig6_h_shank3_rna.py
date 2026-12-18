@@ -42,6 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.dirname(HERE))
 from gtstyle import central_output_dir  # noqa: E402
+from gtstyle.plotting import save_pdf_eps  # noqa: E402
 from gtstyle import gt_init, gt_style  # noqa: E402
 from _common import welch_t_one_sided, bh_correct, sig_stars  # noqa: E402
 from gtstyle import gt_pstar  # noqa: E402
@@ -55,8 +56,8 @@ AAV_POS_COL = np.array([0.15, 0.65, 0.15])
 
 
 def _sig_label_4(p):
-    """House significance label: three tiers (0.05, 0.01, 0.001), a '0.05'
-    label in the borderline band and 'n/s' otherwise.
+    """House significance label: three tiers (0.05, 0.01, 0.001), two significant
+    digits for values in [0.050, 0.060) and 'n/s' otherwise.
     """
     return gt_pstar(p)
 
@@ -132,7 +133,7 @@ def _violin_combined(disp_names, raw_neg, raw_pos, mean_neg, mean_pos,
     fig.tight_layout()
     p = os.path.join(out_dir, "fig6_h_shank3_rna_violin_by_animal.png")
     fig.savefig(p, dpi=300, facecolor="w", bbox_inches="tight")
-    fig.savefig(p.replace(".png", ".pdf"), facecolor="w", bbox_inches="tight")
+    save_pdf_eps(fig, p.replace(".png", ".pdf"), facecolor="w", bbox_inches="tight")
     print(f"saved {p}")
     return fig
 
@@ -206,13 +207,14 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7, show=False
         ax.scatter(xj, vp, s=STY.mk.pt, c=[AAV_POS_COL * 0.85], alpha=0.35, edgecolors="none")
 
     for i in range(nG):
-        y_top = max(mean_neg[i] + sem_neg[i], mean_pos[i] + sem_pos[i])
-        y_raw_max = max(raw_pos[i].max(), raw_neg[i].max())
-        y_bracket = max(y_top, y_raw_max) + 1.5
+        # Keep the existing significance labels inside the displayed range.
+        y_bracket = 8.5
         xL, xR = xpos[i] - barW / 2, xpos[i] + barW / 2
-        ax.plot([xL, xL, xR, xR], [y_bracket - 0.4, y_bracket, y_bracket, y_bracket - 0.4],
+        ax.plot([xL, xL, xR, xR],
+                [y_bracket - 0.3, y_bracket, y_bracket, y_bracket - 0.3],
                 "k-", lw=1.0)
-        ax.text(xpos[i], y_bracket + 0.6, sig_lab[i], ha="center", fontsize=11)
+        ax.text(xpos[i], y_bracket + 0.15, sig_lab[i], ha="center",
+                va="bottom", fontsize=11)
 
     ax.set_ylim(0, 10)
     ax.set_yticks(range(0, 11, 2))
@@ -234,16 +236,17 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7, show=False
                                      label="AAV+ (WPRE3_hGH > 0)")
     ax.legend(handles=[h_neg, h_pos], loc="upper left", fontsize=9, frameon=False)
 
-    fig.text(0.5, 0.01,
-             "One-sided Welch t-test; stars show BH-adjusted p-values for animal-level "
-             "tests and raw p-value for pooled column (* <0.05, ** <0.01, *** <0.001, "
-             "**** <0.0001)", fontsize=8, ha="center")
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    fig.text(0.5, 0.012,
+             "One-sided Welch t-test with BH-adjusted p-values for each animal "
+             "and an unadjusted pooled p-value.\n"
+             "* p < 0.05     ** p < 0.01     *** p < 0.001",
+             fontsize=8, ha="center", va="bottom")
+    fig.tight_layout(rect=(0, 0.065, 1, 1))
 
     os.makedirs(out_dir, exist_ok=True)
     p1 = os.path.join(out_dir, "fig6_h_shank3_rna_by_animal.png")
     fig.savefig(p1, dpi=200, facecolor="w")
-    fig.savefig(p1.replace(".png", ".pdf"), facecolor="w")   # vector PDF for figure assembly
+    save_pdf_eps(fig, p1.replace(".png", ".pdf"), facecolor="w")   # vector PDF for figure assembly
     print(f"\nsaved {p1}")
 
     # Figure 2: kernel-density panels, one per group.
@@ -288,7 +291,7 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), rng_seed=7, show=False
     fig2.tight_layout(rect=(0, 0, 1, 0.94))
     p2 = os.path.join(out_dir, "fig6_h_shank3_rna_kde_by_animal.png")
     fig2.savefig(p2, dpi=200, facecolor="w")
-    fig2.savefig(p2.replace(".png", ".pdf"), facecolor="w")   # vector PDF for figure assembly
+    save_pdf_eps(fig2, p2.replace(".png", ".pdf"), facecolor="w")   # vector PDF for figure assembly
     print(f"saved {p2}")
 
     # Figure 3: combined violin, point swarm and mean panel.

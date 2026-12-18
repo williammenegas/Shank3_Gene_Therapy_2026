@@ -1,5 +1,4 @@
-"""
-edfig10_c_founder_lines.py -- Extended Data Fig. 10, panel c.
+"""edfig10_c_founder_lines.py -- Extended Data Fig. 10, panel c.
 
 Wild-type-versus-mutant ridge link score by domain, with mutant and treated
 animals colored by founder line: Founder-K (43 bp deletion, Thr1305fs) drawn
@@ -14,6 +13,10 @@ from the first to the third quartile with a median rule, whiskers to the
 extremes, and the individual animals as jittered points. Points are open with
 a colored edge for Founder-K animals and filled for Founder-S animals; WT
 animals carry no founder line and are drawn filled.
+
+We recalculated the cognitive endpoints from the corrected touchscreen
+data and updated the link scores for each animal. This founder comparison
+uses models fitted to the full WT and SH samples for each analysis.
 
 The link score is the linear predictor of a ridge-logistic model fit to
 separate WT from SH, with the GT animals projected onto the resulting axis.

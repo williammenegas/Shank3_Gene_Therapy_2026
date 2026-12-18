@@ -40,10 +40,10 @@ INDS_0 and INDS_6 are not disjoint: INDS_6 is INDS_0 plus codes 60, 61, 63, 64
 and 65. Both sets contribute to the red layer independently, so a sample
 carrying one of the 16 shared codes is counted twice in that layer's density.
 
-Orientation. The color layers are accumulated with the y coordinate on the
-first histogram axis and x on the second, while the gray trajectory line and
-the boundary square are drawn in the usual (x, y) order; the five density
-layers are therefore transposed relative to the trajectory and the square.
+Orientation. The density layers use y as the first histogram axis and x
+as the second. The image origin is at the top. To align the trajectory
+with these layers, the line uses 400 minus the smoothed y coordinate.
+The x coordinate, image orientation and arena boundary are unchanged.
 
 Density image. A 100 x 100 histogram over edges 1 to 801 in steps of 8 is
 upsampled with cubic spline interpolation, clipped at zero, normalized by
@@ -278,7 +278,7 @@ def draw_example_panel(ax, Red, rB, dist_total_red, label=""):
         hlabel_r = rB_v
 
         x1 = _movmean_omitnan(Red_v[:, 0], 5) + 400
-        y1 = _movmean_omitnan(Red_v[:, 1], 5) + 400
+        y1 = 400 - _movmean_omitnan(Red_v[:, 1], 5)
         # Subsample the smoothed trace for drawing only: the moving average is
         # computed on the full sequence above, and only the number of vertices
         # handed to the renderer is reduced.

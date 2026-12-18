@@ -4,11 +4,12 @@ WPRE in-situ quantification in six brain regions, expressed as the percentage
 of cells positive for the AAV transgene transcript, in AAV-injected animals
 versus uninjected controls.
 
-This panel and Figure 6g report the same quantity from the same source, so
-the two carry identical values by construction. The difference is
-presentation: Figure 6g draws the regions horizontally with a mean marker and
-the range across animals; this panel draws the injected group as a bar at its
-mean, matching panel f of this figure.
+This panel and Fig. 6g use the same per-animal measurements. In Fig. 6g,
+the horizontal line spans the injected group mean plus or minus one
+standard error of the mean (SEM). The control marker shows the mean of
+both uninjected animals. Here, bars show injected group means and short
+horizontal lines show control means. Dots show individual animals in
+both groups. This panel has no SEM bars.
 
 Groups. AAV-injected (n = 4) and uninjected (n = 2). Regions in plotted
 order: frontal cortex, visual cortex, striatum, thalamus, hindbrain,

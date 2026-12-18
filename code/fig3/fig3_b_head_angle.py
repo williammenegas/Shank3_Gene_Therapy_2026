@@ -10,13 +10,17 @@ away.
      plot, is the head pointing directly at the window ("toward");
      theta = pi is directly away.
 
-  2. A paired toward/away swarm, one tile per genotype. The script plots
-     the per-session mean measure in the toward half and the away half of
-     the angle distribution: a light line joins each animal's two values, a
-     jittered scatter shows up to PLOT_N_MAX subsampled pairs, and black
-     markers give the median with the interquartile range of the full,
-     unsubsampled distributions. y limits are fixed at FIXED_YLIM for all
-     three tiles.
+  2. The paired plot shows two fractions for each animal during minutes
+     20–140. The toward fraction counts frames in which the absolute head
+     angle relative to the social window was below 60°. The away fraction
+     counts frames in which it was above 120°. Both fractions use all frames
+     in this interval as the denominator. Frames with angles from 60° to
+     120°, inclusive, contribute to neither numerator.
+
+     Each genotype has a separate tile. A light line joins each animal's
+     two values. The jittered scatter shows up to PLOT_N_MAX pairs. Black
+     markers show the median and interquartile range for each direction
+     across all pairs. All three tiles use the same y-axis limits (FIXED_YLIM).
 
 Statistics: the polar histograms are descriptive. The paired swarm carries a
 paired Student t-test per genotype on the log ratio log(toward / away), since

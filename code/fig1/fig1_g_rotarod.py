@@ -2,12 +2,17 @@
 Figure 1, panel g: rotarod, latency to fall.
 
 Groups: WT, SH (Shank3 mutant + AAV-GFP), GT (Shank3 mutant + AAV-miniSHANK3),
-all from the high-dose batch. n = 26 / 25 / 19 (SH 218-221 set to NaN in
-v18: their values duplicated those of SH 214-217; WT 110 trial 2 corrected
-to 272 s in v18, a recording typo of 372 previously capped at 300). Bars are
-group means with
-s.e.m. whiskers over a beeswarm of individual animals. The script reads the
-axis label, title and y limits from the .mat file.
+all from the high-dose batch. n = 26 / 25 / 19.
+
+Rotarod measurements for SH 218–221 were set to NaN because their recorded
+values were accidentally overwritten by those of SH 214–217 in a copy-paste
+error. A human transcription error in trial 2 for WT 110 was corrected from
+372 s to 272 s. The incorrectly typed value had previously been capped at 300
+because that was the length of the session.
+
+Bars are group means with s.e.m. whiskers over a beeswarm of individual
+animals. The script reads the axis label, title and y limits from the .mat
+file.
 
 Animal ID encodes batch: 3-digit IDs are the high-dose batch, 4-digit IDs the
 low-dose batch. GT animals at this dose exist only in the high-dose batch, so

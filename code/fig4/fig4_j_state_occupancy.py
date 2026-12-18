@@ -1,22 +1,23 @@
-"""
-fig4_j_state_occupancy.py
+"""Fig. 4j. Combined usage of the four more center-biased states.
 
-Figure 4, panel j: per-animal occupancy of the center-biased GLM-HMM state,
-in per cent (WT, SH, GT).
+We recalculated state occupancy after refitting the GLM-HMM in Fig. 4i
+to the corrected touch sequences, with one neutral interval between
+sessions. For each animal, we averaged the state probabilities within
+each session and gave equal weight to sessions with at least 10
+classified touches.
 
-Data. Fields r1 (WT) / r2 (SH) / r3 (GT) of state3.mat, stored as a
-percentage on 0-100. The panel plots the complement, 100 - r, so higher
-values mean more time in the center-biased state.
+State 3 (zero-based index, labeled s4) had the lowest median center
+bias. state3.mat stores its occupancy as a percentage in r1, r2 and r3
+for WT, SH and GT, respectively. We plotted 100 minus this percentage
+on a 0–100 scale. This gives the combined usage of states 0, 1, 2 and 4.
 
-Display. One box per group (median, quartiles, whiskers at 0.75*IQR) with
-jittered individual animals, drawn by the shared gt_colorboxplot helper.
+The boxes show the median and quartiles. Whiskers extend to the most
+extreme values within 0.75 times the interquartile range of each box edge.
+Each point represents one animal. Horizontal jitter varies between runs.
 
-Statistics. The shared three-group test (gt_boxsig): Levene-gated one-way
-ANOVA (Welch when variances are unequal) with Tukey-Kramer post-hoc.
-Pairwise brackets are drawn only when the omnibus test is significant.
-
-Point jitter is unseeded, so horizontal offsets of individual animals differ
-slightly between runs.
+The three-group comparison uses one-way ANOVA with Tukey-Kramer tests
+or, if Levene's test rejects equal variances, Welch ANOVA with Games-Howell
+tests. Pairwise brackets are shown only for a significant omnibus test.
 """
 
 import os
@@ -45,7 +46,9 @@ def main(data_dir=DATA, out_dir=HERE):
     ax.set_xticklabels(["WT", "SH", "GT"])
     ax.set_xlim(0.5, 3.5)
     ax.set_ylim(0.0, 100.0)
-    gt_boxsig(ax, STY)          # house 3-group test, drawn after ylim
+    # Keep both bracket rows clear of the high-occupancy observations.
+    ax.set_position([0.40, 0.13, 0.56, 0.70])
+    gt_boxsig(ax, STY, y_frac=1.035, step_frac=0.085)
     ax.set_ylabel("Center-biased state usage rate", fontname=STY.font.name, fontsize=STY.font.lab)
     gt_axes(ax, STY)
     gt_color_xticklabels(ax, STY)

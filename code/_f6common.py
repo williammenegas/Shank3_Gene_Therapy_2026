@@ -1,28 +1,49 @@
-"""
-_f6common.py -- shared helpers for the Figure 6 panel family and the
-Extended Data panels built on the same analysis.
+"""Shared analyses for Fig. 6 and ED Figs. 9 and 10.
 
-Each panel script loads its own data, computes its own statistics and writes
-its own figure. This module holds only the machinery they share: endpoint
-assembly, effect-size contrasts, permutation p-values and their on-disk
-cache, and the drawing routines for the radar, the forest and its
-significance strip, the deficit-closed bars, the ridge-logistic link score
-and its S-curve and box plots, the correlation matrices and the paired
-control-to-test panels.
+We recalculated four cognitive endpoints from the corrected touchscreen
+data. They measure the fraction of touches in the center, the stay rate in
+the center, the combined usage of the four more center-biased states (in
+percent) and task efficiency. We standardized each endpoint separately for
+control and test using the WT mean and sample standard deviation.
 
-Two sources of run-to-run variation:
+We recalculated group means, effect sizes, correlations, classifier
+scores and AUROCs and repeated the permutation tests.
+The panel scripts use these helpers to assemble endpoints, calculate
+statistics and draw the figures.
 
-  1. gt_permp (from gtstyle) and local_pairedperm below reseed a MT19937
+To prevent data leakage from dyad-level measurements, we assigned both
+members of each WT social-test pair to the same cross-validation fold
+whenever both animals were included. Within each
+fold, we estimated each feature's mean and standard deviation using only
+the training animals. We used those values to standardize the held-out
+animals.
+
+Reproducibility
+
+  1. gt_permp (from gtstyle) and local_pairedperm below reseed an MT19937
      stream to 12345 on every call, so a given (data, nperm) always yields
      the same p-value. Those p-values still carry the Monte-Carlo error
      inherent to a permutation test, about 0.003 at nperm = 20000.
 
-  2. local_kfold, which assigns cross-validation folds for the
-     ridge-logistic link score, is unseeded. The ridge weights w and b are
-     fit on all training rows and are deterministic; the cross-validated
-     AUROC and the out-of-fold GT eta are averaged over five folds and vary
-     slightly between runs. The point jitter in local_vbox is likewise
-     unseeded, and is purely cosmetic.
+  2. local_kfold uses NumPy's current random state. The main Figure 6
+     classifier scripts set seed 30 by default. The WT and SH full fit is
+     deterministic. Folds affect cross-validated AUROC and GT predictions.
+     Some panels also jitter points for display.
+
+In the social pair tests, we measured velocity similarity and call
+probability at the cage level. Each eligible dyad contributed one value
+to the group comparisons in Fig. 3f,l and ED Fig. 6f. We used WT_PAIRS
+to identify the members of each WT dyad.
+
+For the Fig. 6 classifiers, we scored each animal separately. When both
+members of a WT dyad were included, each animal's record contained
+the same value for each available cage-level endpoint. We kept both
+partners in the same cross-validation fold to prevent leakage between
+training and validation data.
+
+The group comparisons in Fig. 6e and ED Fig. 9 retained animal-level
+records for both WT partners and did not adjust for dependence within
+cages.
 """
 
 import os
@@ -41,6 +62,52 @@ DOMLAB = ["Behavioral", "Social", "Cognition", "fMRI"]
 # Domain names drawn on the radar rim: one label per domain, placed at the
 # centroid of its arc, in place of a tag on each of the 16 spokes.
 RADAR_DOMLAB = {"beh": "Behavioral", "soc": "Social", "cog": "Cognitive", "fmri": "fMRI"}
+
+
+# ---------------------------------------------------------------------------
+# Dyad-level measurements for Fig. 3f,l and ED Fig. 6f
+# ---------------------------------------------------------------------------
+# Red and blue channel IDs from head_centre_tracks_fa3.mat,
+# head_centre_tracks_fa6.mat and call_binary_traces.mat.
+WT_PAIRS = [
+    (207, 247), (212, 242), (219, 251), (233, 248), (234, 253), (237, 276),
+    (238, 296), (241, 250), (252, 315), (257, 293), (264, 288), (265, 302),
+    (268, 297), (269, 303), (272, 283), (294, 295), (298, 299), (304, 305),
+]
+
+
+# Cross-validation assigns these WT partners to the same fold. Keep this
+# mapping separate from WT_PAIRS, which also covers the social panels.
+CV_WT_PAIRS = ((207, 247), (212, 242), (219, 251), (233, 248), (234, 253),
+            (237, 276), (238, 296), (241, 250), (252, 315), (257, 293),
+            (264, 288), (265, 302), (268, 297), (269, 303), (272, 283),
+            (298, 299), (304, 305))
+
+
+def dyad_values(wt, sh, gt, pairs, *, exclude=()):
+    """Return one value per measured pair using one-based animal ID slots.
+
+    For mixed pairs, the SH and GT vectors already contain only the
+    corresponding mutant partner. Missing endpoints remain excluded.
+    """
+    wt, sh, gt = (np.asarray(x, dtype=float).ravel() for x in (wt, sh, gt))
+    known = {animal for pair in pairs for animal in pair}
+    if len(known) != 2 * len(pairs):
+        raise ValueError("A WT partner appears in multiple pairs")
+    unknown = set(np.flatnonzero(np.isfinite(wt)) + 1) - known
+    if unknown:
+        raise ValueError(f"WT IDs without confirmed partners: {sorted(unknown)}")
+    shared = []
+    for low, high in pairs:
+        if (low, high) in exclude:
+            continue
+        a, b = wt[low - 1], wt[high - 1]
+        if np.isnan(a) and np.isnan(b):
+            continue
+        if not (np.isfinite(a) and a == b):
+            raise ValueError
+        shared.append(a)
+    return np.asarray(shared), sh[np.isfinite(sh)], gt[np.isfinite(gt)]
 
 
 # ---------------------------------------------------------------------------
@@ -532,20 +599,73 @@ def local_etalim(eg):
     return allv.min() - 1.0, allv.max() + 1.0
 
 
-def local_kfold(y, K):
+def local_kfold(y, K, groups=None):
     """Assign each observation to one of K cross-validation folds, stratified
     by label so both classes are spread evenly across folds.
+
+    groups: an optional label per observation. Observations that share a label
+    (the two members of a WT pair, see local_pair_units) are assigned to the
+    same fold as one unit, so a held-out animal never has a partner in the
+    training folds. Within each class the units are shuffled, then dealt
+    largest first, each to the fold that holds the fewest animals of that class
+    so far (the lowest-numbered fold on a tie). A unit whose members differ in
+    label is dealt with the class of its first member. Without groups, or when
+    no label repeats, every unit is a single animal and the folds are dealt in
+    turn.
 
     The permutation is unseeded, so fold membership differs between runs
     unless the caller seeds NumPy's global RNG beforehand. Returns a vector
     of 1-based fold indices."""
     y = np.asarray(y)
-    idv = np.zeros(y.shape[0], dtype=int)
+    n = y.shape[0]
+    head = np.arange(n)                      # first observation of each unit
+    if groups is not None:
+        first = {}
+        for i, g in enumerate(groups):
+            head[i] = first.setdefault(g, i)
+    idv = np.zeros(n, dtype=int)
+    cnt = np.zeros((2, K), dtype=int)        # animals of each class per fold
     for c in (0, 1):
-        idx = np.flatnonzero(y == c)
-        idx = idx[np.random.permutation(idx.size)]
-        idv[idx] = np.mod(np.arange(idx.size), K) + 1
+        units = np.flatnonzero((y == c) & (head == np.arange(n)))
+        units = units[np.random.permutation(units.size)]
+        size = np.array([np.sum(head == u) for u in units], dtype=int)
+        units = units[np.argsort(-size, kind="stable")]
+        for u in units:
+            f = int(np.argmin(cnt[c]))
+            for m in np.flatnonzero(head == u):
+                idv[m] = f + 1
+                if y[m] in (0, 1):
+                    cnt[int(y[m]), f] += 1
     return idv
+
+
+def local_pair_units(uid):
+    """Cross-validation unit of each animal, for local_kfold: a member of a WT
+    pair (CV_WT_PAIRS) is labelled with the lower uid of its pair, every other
+    animal with its own uid. Returns an array aligned with uid."""
+    unit = {}
+    for a, b in CV_WT_PAIRS:
+        unit[a] = unit[b] = min(a, b)
+    return np.array([unit.get(int(u), int(u)) for u in uid], dtype=int)
+
+
+def local_zfit(X):
+    """Column means and population standard deviations of X, ignoring NaN,
+    so that other rows can be standardized on the scale of X as
+    (Y - m) / s. As in local_zcols, a column that is constant in X is left on
+    a unit scale, and a column entirely missing in X is left unchanged
+    (m = 0, s = 1). Returns (m, s)."""
+    m = np.zeros(X.shape[1])
+    s = np.ones(X.shape[1])
+    for j in range(X.shape[1]):
+        c = X[:, j]
+        ok = ~np.isnan(c)
+        if not ok.any():
+            continue
+        m[j] = c[ok].mean()
+        sd = c[ok].std(ddof=0)
+        s[j] = 1.0 if (sd == 0 or np.isnan(sd)) else sd
+    return m, s
 
 
 def local_ldadir(X, y):
@@ -594,48 +714,59 @@ def local_auroc(y, s):
     fp = np.cumsum(y2 == 0)
     tpr = np.concatenate([[0], tp / P])
     fpr = np.concatenate([[0], fp / N])
-    return float(np.trapz(tpr, fpr))
+    # np.trapezoid is the NumPy 2.0+ name; np.trapz was removed in NumPy 2.4,
+    # so it is used only on NumPy 1.x, where np.trapezoid does not exist.
+    trapezoid = getattr(np, "trapezoid", None) or np.trapz
+    return float(trapezoid(tpr, fpr))
 
 
 def local_domain_eta(data_dir, dom, cond):
     """Fit the link score within a single domain and score every animal.
 
-    The ridge-logistic model is trained on WT against SH and the GT animals
-    are projected onto the resulting axis. Point estimates come from a fit on
-    all training rows; the reported AUROC and the GT eta are averaged over
-    five cross-validation folds, so GT is never scored by a model fit to it.
+    Fit the ridge-logistic model on WT and SH rows. WT and SH scores
+    use the full fit with pooled standardization. The AUROC uses the
+    out-of-fold WT and SH predictions. GT scores average the predictions
+    of the five fold models. An earlier SH row for the same animal can
+    enter training. WT partners remain together in one fold. Each fold
+    uses its training rows to estimate the mean and standard deviation
+    applied to held-out rows and GT.
 
     Returns (eg, au, aul): the per-group eta dict, the out-of-fold AUROC of
     the ridge score, and the out-of-fold AUROC of the linear-discriminant
     score computed on the same folds."""
     M = load_struct(os.path.join(data_dir, f"marm_{dom}_all.mat"))
-    wt = np.atleast_2d(np.asarray(M[f"{dom}_wt_{cond}"], dtype=float))
-    sh = np.atleast_2d(np.asarray(M[f"{dom}_sh_{cond}"], dtype=float))
-    gt = np.atleast_2d(np.asarray(M[f"{dom}_gt_{cond}"], dtype=float))
-    wt = wt[~np.all(np.isnan(wt), axis=1)]
-    sh = sh[~np.all(np.isnan(sh), axis=1)]
-    gt = gt[~np.all(np.isnan(gt), axis=1)]
-    X = np.vstack([wt, sh, gt])
+    blocks, uids = [], []
+    for g in ("wt", "sh", "gt"):
+        A = np.atleast_2d(np.asarray(M[f"{dom}_{g}_{cond}"], dtype=float))
+        keep = ~np.all(np.isnan(A), axis=1)
+        blocks.append(A[keep])
+        uids.append(np.flatnonzero(keep) + 1)
+    wt, sh, gt = blocks
+    Xraw = np.vstack([wt, sh, gt])
+    uid = np.concatenate(uids)
     grp = np.concatenate([np.full(wt.shape[0], 1), np.full(sh.shape[0], 2), np.full(gt.shape[0], 3)])
-    X = local_zcols(X)
+    X = local_zcols(Xraw)
     O = ~np.isnan(X)
     isWT, isSH, isGT = grp == 1, grp == 2, grp == 3
     tr = (isWT | isSH) & O.any(axis=1)
     ytr = isWT[tr].astype(float)
     Xtr, Otr = X[tr], O[tr]
     w, b = local_ridge(local_nan0(Xtr), ytr, 5.0)
-    fold = local_kfold(ytr, 5)
+    fold = local_kfold(ytr, 5, local_pair_units(uid[tr]))
+    Rtr, Rgt = Xraw[tr], Xraw[isGT]
     oof = np.full(ytr.shape, np.nan)
     oofl = np.full(ytr.shape, np.nan)
     gtcv = np.zeros(int(isGT.sum()))
     nf = 0
     for ff in range(1, 6):
         trm, te = fold != ff, fold == ff
-        wf, bf = local_ridge(local_nan0(Xtr[trm]), ytr[trm], 5.0)
-        oof[te] = local_etaavail(wf, bf, Xtr[te], Otr[te])
-        gtcv = gtcv + local_etaavail(wf, bf, X[isGT], O[isGT])
-        wl, c0 = local_ldadir(local_nan0(Xtr[trm]), ytr[trm])
-        oofl[te] = local_nan0(Xtr[te]) @ wl - c0
+        m, s = local_zfit(Rtr[trm])
+        Ztr, Zgt = (Rtr - m) / s, (Rgt - m) / s
+        wf, bf = local_ridge(local_nan0(Ztr[trm]), ytr[trm], 5.0)
+        oof[te] = local_etaavail(wf, bf, Ztr[te], Otr[te])
+        gtcv = gtcv + local_etaavail(wf, bf, Zgt, O[isGT])
+        wl, c0 = local_ldadir(local_nan0(Ztr[trm]), ytr[trm])
+        oofl[te] = local_nan0(Ztr[te]) @ wl - c0
         nf += 1
     gtcv = gtcv / nf
     eta = np.full(grp.shape, np.nan)
@@ -651,9 +782,13 @@ def local_combined_eta(data_dir, doms, cond, min_domains=1):
     """Combined multi-domain link score: one ridge-logistic model over all
     endpoints of all domains, one eta per animal.
 
-    The model is trained on WT against SH and the GT animals are projected
-    onto the resulting axis, with the GT eta averaged over five
-    cross-validation folds.
+    The model is trained on WT against SH and the GT animals are projected onto
+    the resulting axis, with the GT eta averaged over five cross-validation
+    folds. The point estimates are z-scored over all animals. In
+    cross-validation, the two members of each WT pair are kept in one fold, and
+    each fold's model is fit on endpoints standardized with its training
+    animals' means and standard deviations only, applied unchanged to its
+    held-out animals and to GT, as in local_domain_eta.
 
     min_domains: animals observed in fewer than this many of the four domains
     are excluded before the model is fit or scored. At min_domains = 2 every
@@ -672,6 +807,7 @@ def local_combined_eta(data_dir, doms, cond, min_domains=1):
     """
     gs = ("wt", "sh", "gt")
     Xg = {}
+    ug = {}
     dom_w = []
     for g in gs:
         cols = []
@@ -685,8 +821,11 @@ def local_combined_eta(data_dir, doms, cond, min_domains=1):
         if not dom_w:
             dom_w = widths
     for g in gs:
-        Xg[g] = Xg[g][~np.all(np.isnan(Xg[g]), axis=1)]
+        keep_g = ~np.all(np.isnan(Xg[g]), axis=1)
+        Xg[g] = Xg[g][keep_g]
+        ug[g] = np.flatnonzero(keep_g) + 1
     X = np.vstack([Xg["wt"], Xg["sh"], Xg["gt"]])
+    uid = np.concatenate([ug["wt"], ug["sh"], ug["gt"]])
     grp = np.concatenate([np.full(Xg["wt"].shape[0], 1),
                            np.full(Xg["sh"].shape[0], 2),
                            np.full(Xg["gt"].shape[0], 3)])
@@ -702,6 +841,7 @@ def local_combined_eta(data_dir, doms, cond, min_domains=1):
     keep = ndom >= min_domains
     X = X[keep]
     grp = grp[keep]
+    uid = uid[keep]
 
     Oraw = ~np.isnan(X)
     cov = {}
@@ -712,22 +852,26 @@ def local_combined_eta(data_dir, doms, cond, min_domains=1):
                       complete=int(np.sum(k == X.shape[1])),
                       excluded=excluded[g], min_domains=min_domains)
 
-    X = local_zcols(X)
+    Xraw = X
+    X = local_zcols(Xraw)
     O = ~np.isnan(X)
     isWT, isSH, isGT = grp == 1, grp == 2, grp == 3
     tr = (isWT | isSH) & O.any(axis=1)
     ytr = isWT[tr].astype(float)
     Xtr, Otr = X[tr], O[tr]
     w, b = local_ridge(local_nan0(Xtr), ytr, 5.0)
-    fold = local_kfold(ytr, 5)
+    fold = local_kfold(ytr, 5, local_pair_units(uid[tr]))
+    Rtr, Rgt = Xraw[tr], Xraw[isGT]
     oof = np.full(ytr.shape, np.nan)
     gtcv = np.zeros(int(isGT.sum()))
     nf = 0
     for ff in range(1, 6):
         trm, te = fold != ff, fold == ff
-        wf, bf = local_ridge(local_nan0(Xtr[trm]), ytr[trm], 5.0)
-        oof[te] = local_etaavail(wf, bf, Xtr[te], Otr[te])
-        gtcv = gtcv + local_etaavail(wf, bf, X[isGT], O[isGT])
+        m, s = local_zfit(Rtr[trm])
+        Ztr, Zgt = (Rtr - m) / s, (Rgt - m) / s
+        wf, bf = local_ridge(local_nan0(Ztr[trm]), ytr[trm], 5.0)
+        oof[te] = local_etaavail(wf, bf, Ztr[te], Otr[te])
+        gtcv = gtcv + local_etaavail(wf, bf, Zgt, O[isGT])
         nf += 1
     gtcv = gtcv / nf
     eta = np.full(grp.shape, np.nan)

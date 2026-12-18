@@ -1,29 +1,41 @@
-"""
-fig4_c_task_progress.py
+"""Fig. 4c. Touchscreen task efficiency relative to WT.
 
-Figure 4, panel c: per-task reward rate for the five touchscreen task types
-and for the average of tasks 4 and 5. This script produces one figure per
-group (WT, SH, GT).
+We corrected a session-loading bug that could omit a partially completed
+block. We also eliminated a concatenation bug that could cause the first
+recorded touch or row of touches in a session to be appended twice
+consecutively during the first loop iteration containing touch data.
 
-Data. t_efficiency_type1_data.mat through t_efficiency_type5_data.mat, each
-holding eff_wt / eff_sh / eff_gt as 1000-slot NaN-padded per-animal vectors.
-Every task is centered by subtracting that task's own WT mean, so the plotted
-quantity is reward rate relative to WT on the same task.
+The recording software stored touches in blocks, but the tasks had no
+block structure. We counted each valid touch once, including touches in
+the final partial block and in sessions with a trial counter of one.
+
+We recalculated efficiency for tasks 2–5 using sessions with at least
+five touches. We summed count_a and count_b across each animal's eligible
+sessions for each task before dividing. On tasks 2 and 3, efficiency is
+the number of trials with a touch divided by the number of touches.
+On tasks 4 and 5, it is 1 minus the ratio of trials with a touch in the
+last column to trials with a touch in the first column. The session
+counts are in Zenodo's fig4/1_efficiency/efficiency_per_session.csv.
+
+The five t_efficiency_type<t>_data.mat files hold eff_wt, eff_sh and
+eff_gt in 1,000 animal slots. Missing values are NaN. We subtracted each
+task's WT mean from every animal's efficiency on that task. Task 1 is
+free reward. Its efficiency is 1 by convention and zero after centering.
 
 Display. The script draws tasks 1-5 as jittered individual animals, a Q1-Q3
 error bar in the group color, and a mean dot. A sixth column, "Avg (4+5)",
 shows the per-animal mean of the centered tasks 4 and 5 as a box (Q1, median,
 Q3, whiskers to the furthest point within 1.5*IQR) with the same jittered
-points and mean dot.
+points and mean dot. The upper display limit of 0.4 clips WT 203 and WT 204
+on task 5 and WT 203 in the average. All values enter the calculations.
+The average uses both tasks when available and one otherwise.
 
-Statistics. Per task, a one-sided one-sample t-test of mean < 0, uncorrected
-across tasks, marked with a single '#' when p < HASH_ALPHA (0.02). The glyph
-is ungraded and uses '#' rather than '*' to distinguish this test against
-zero from the pairwise tests used in other panels. WT is centered on its own
-mean and is therefore the reference.
+For each task, we used a one-sided, one-sample t-test to ask whether the
+mean was below zero. A single '#' marks p < 0.02 without adjustment across
+tasks. Task 1 has no variance, so no t-test is reported for it.
 
 Point jitter is unseeded, so the horizontal offsets of individual animals
-differ slightly between runs; the plotted values and statistics do not.
+differ slightly between runs. The plotted values and statistics stay the same.
 """
 
 import os
@@ -58,8 +70,7 @@ def _ttest1_below_zero(y):
     """One-sided, uncorrected one-sample t-test that mean(y) < 0.
 
     p = P(T_{n-1} <= t_obs) with t_obs = mean / (sd / sqrt(n)), evaluated
-    with gt_tcdf. Returns NaN for n < 2; for sd == 0 the result degenerates
-    to 0 or 1 according to the sign of the mean."""
+    with gt_tcdf. Returns NaN for fewer than two values or no variance."""
     y = np.asarray(y, dtype=float)
     y = y[~np.isnan(y)]
     n = y.size
@@ -67,7 +78,7 @@ def _ttest1_below_zero(y):
         return np.nan
     sd = y.std(ddof=1)
     if sd == 0:
-        return 0.0 if y.mean() < 0 else 1.0
+        return np.nan
     t = y.mean() / (sd / np.sqrt(n))
     # gt_tcdf returns the CDF at |x| (a value in [0.5, 1]), so the lower-tail
     # one-sided p = P(T_{n-1} <= t) is assembled as:
@@ -109,6 +120,7 @@ def _plot_group_tasks(M, group_label, pt_color, box_color, ylim, STY, rng):
         avg_vals = np.nanmean(M[:, 3:5], axis=1)   # tasks 4 and 5 (0-based cols 3,4)
 
     fig, ax = plt.subplots(figsize=(1.990, 1.590), facecolor="w")
+    fig.subplots_adjust(left=0.225, right=0.94, bottom=0.195, top=0.84)
 
     QCAP_HW = 0.10          # quartile-whisker end-cap half-width
     for k in range(5):
@@ -142,8 +154,12 @@ def _plot_group_tasks(M, group_label, pt_color, box_color, ylim, STY, rng):
             y_hash = ylim[1] - 0.06 * (ylim[1] - ylim[0])
             ax.text(k + 1, y_hash, lbl, ha="center", va="top",
                     fontname=STY.font.name, fontsize=STY.font.star, color="k")
-        print(f"    {group_label} task {k + 1}: one-sided p(mean<0) = "
-              f"{p_below:.4g} -> '{lbl or 'n/s'}'  (n={yv.size})")
+        if np.isfinite(p_below):
+            print(f"    {group_label} task {k + 1}: one-sided p(mean<0) = "
+                  f"{p_below:.4g} -> '{lbl or 'n/s'}'  (n={yv.size})")
+        else:
+            reason = "no variance" if yv.size >= 2 else "too few observations"
+            print(f"    {group_label} task {k + 1}: {reason} (n={yv.size})")
 
     x_avg = 6
     _draw_single_box(ax, avg_vals, x_avg, box_color, STY)
@@ -154,7 +170,7 @@ def _plot_group_tasks(M, group_label, pt_color, box_color, ylim, STY, rng):
     ax.scatter([x_avg], [mu_avg], s=STY.mk.mean, c=[pt_color], edgecolors="none", alpha=1.0, zorder=5)
 
     ax.set_xticks([1, 2, 3, 4, 5, 6])
-    ax.set_xticklabels(["1", "2", "3", "4", "5", "Avg (4+5)"])
+    ax.set_xticklabels(["1", "2", "3", "4", "5", "Avg\n(4+5)"])
     ax.set_xlim(0.5, 6.5)
     ax.set_ylim(*ylim)
     ax.set_ylabel("Reward rate (normalized)", fontname=STY.font.name, fontsize=STY.font.lab)

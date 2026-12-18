@@ -15,8 +15,9 @@ where the histograms come from and how they are normalized.
 
 Display. This script draws each category as a constant-color image whose
 alpha is the smoothed, normalized density, over an 800 x 800 arena with its
-boundary square. Colors are the originals: climbing blue, active purple,
-alone pink, social active orange, social resting yellow. The published panel
+boundary square. The five behavioral categories are displayed in blue
+(climbing), purple (active), pink (alone), orange (social active) and yellow
+(social resting). The published panel
 adds a dashed inner square and a marked bed position at assembly; those are
 not drawn here, since the code carries no bed coordinates.
 

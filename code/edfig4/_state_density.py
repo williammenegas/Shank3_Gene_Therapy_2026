@@ -6,25 +6,17 @@ each its own. This module holds what they share: the category colors, the
 smoothing that turns a coarse histogram into the displayed image, and the
 arena outline.
 
-The panels read the densities from state_density_by_group.npz, fifteen
-100 x 100 histograms named <group>_<category>. They are a reduction of
-xy_control_data.mat, which is 6.2 GB: every valid home-cage tracking sample
-of each group is bucketed into one of 80 fine states, those are pooled into
-the five categories below, and the result is histogrammed over the arena.
-Shipping the 270 KB reduction rather than the source is the same choice the
-repository makes elsewhere, for instance in the state-usage arrays.
-
-The reduction uses the full valid population. The original implementation
-drew a 10,000,000-sample random resample with replacement first; that
-resample approximates the population it is drawn from, and the result here
-is only ever a coarse smoothed image with no statistic read off it, so the
-two agree up to sampling noise rather than exactly.
+The panels read fifteen 100 × 100 histograms in state_density_by_group.npz.
+The Zenodo edfig4/2_spatial_distribution folder supplies position_per_sample.mat,
+the state-to-layer assignments and the corresponding per-set histograms.
+Each bin counts valid position samples for one group and behavioral
+category. Only recordings with a known animal ID contribute to the maps.
 """
 
 import numpy as np
 
 # Category order and color, left to right as the published panel d runs.
-# The names are the published titles; the colors are the originals.
+# Behavioral category names and colors follow ED Fig. 4d.
 COLOR_LAYERS = [
     ("Climbing",      np.array([102,  98, 215]) / 255.0),
     ("Active",        np.array([168,  95, 186]) / 255.0),
@@ -42,11 +34,11 @@ EXTENT = (0, 800, 0, 800)
 def smoothed_alpha(hist_coarse, zoom=8):
     """Turn a 100 x 100 histogram into the 800 x 800 transparency image.
 
-    The coarse histogram is resampled up with a cubic spline, then scaled so
-    that mean + 3 standard deviations maps to fully opaque and anything above
-    it clips. That is the original's normalization, and it is what gives
-    every category a comparable dynamic range regardless of how much time
-    the group spent in it.
+    Each histogram is upsampled using cubic spline interpolation and
+    normalized independently by dividing by its mean plus three standard
+    deviations. Values above 1 are clipped to 1. This normalization gives
+    each behavioral category a comparable display range for visualization
+    (not quantification).
     """
     from scipy.ndimage import zoom as _zoom
 

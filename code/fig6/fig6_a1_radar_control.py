@@ -1,23 +1,24 @@
-"""
-fig6_a1_radar_control.py
+"""fig6_a1_radar_control.py
 
 Figure 6, panel a, control condition: 16-endpoint radar of group means.
 
-Data. marm_beh_all.mat, marm_soc_all.mat, marm_cog_all.mat and
-marm_fmri_all.mat, control-condition fields (<domain>_<group>_c). Figure 6's
-endpoints are stored by domain across these four shared files. Each domain
-contributes four endpoints, giving the 16 spokes; the domain name is drawn
-once at the centroid of its arc on the rim.
+We recalculated the four cognitive endpoints for the control condition
+using the updated touchscreen analyses in ED Fig. 7. We standardized each
+measurement using the WT mean and sample standard deviation for this
+condition and recalculated the group means and standard errors.
 
-Display. Each spoke is one endpoint. Radius is the group mean z-score, with
-larger radius meaning more WT-like, and the shaded band spans +/- one
-standard error of that mean. Values are z-scored to WT separately within each
-condition, so WT sits at 0 +/- 1 by construction in both the control and the
-test radar.
+Each spoke represents one of the 16 endpoints in marm_beh_all.mat,
+marm_soc_all.mat, marm_cog_all.mat and marm_fmri_all.mat. This panel
+uses the <domain>_<group>_c fields.
 
-Radial distance is a display convention rather than a magnitude, and the
-enclosed area is not a summary statistic, since it depends on the order of
-the spokes. The quantitative per-endpoint comparisons are in panel e.
+Each spoke shows the group mean for one endpoint. The shaded band extends
+one standard error on each side of the mean. The WT standard error is 1 /
+sqrt(n), with n specific to that spoke. Closeness to the WT reference ring
+indicates similarity to the WT mean. The enclosed area depends on the order
+of the spokes.
+
+The radial display spans -2.4 to +1.5. The control comparisons are
+in Extended Data Fig. 9a-c.
 
 The panel is descriptive: no statistical test is applied, and group sizes
 vary by domain.
@@ -49,7 +50,7 @@ def main(data_dir=DATA, out_dir=HERE):
     ax = fig.add_axes([0.03, 0.14, 0.94, 0.80])
 
     handles = local_radar(ax, S, "Control endpoints", CMEAN, STY)
-    gt_panelLetter(ax, "a", STY)
+    gt_panelLetter(ax, "a", STY, dy=1.04)
 
     fig.legend(handles, ["WT", "SH", "GT"], loc="lower center", ncol=3,
                frameon=False, fontsize=7, handlelength=1.4,
@@ -64,7 +65,7 @@ def main(data_dir=DATA, out_dir=HERE):
         print(f"  {ep.name:<6}  WT {wt.mean():+5.2f}   SH {sh.mean():+5.2f}   GT {gt.mean():+5.2f}")
 
     gt_figStyle(fig, STY)
-    gt_saveFig(fig, "fig6_a1_radar_control", out_dir)
+    gt_saveFig(fig, "fig6_a1_radar_control", out_dir, eps_from_pdf=True)
     return fig
 
 

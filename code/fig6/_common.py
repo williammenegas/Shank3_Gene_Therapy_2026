@@ -18,7 +18,7 @@ from scipy import stats as _stats
 
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # .../python
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from gtstyle import gt_style, gt_pstar, gt_compare3, gt_cohenD  # noqa: E402
 
 STY = gt_style()
@@ -37,7 +37,8 @@ GROUP_COLORS = {
 
 def sig_stars(p, ns_label=None):
     """Significance label: a thin alias for the house gt_pstar, with tiers at
-    0.05, 0.01 and 0.001, '0.05' in the borderline band and 'n/s' otherwise.
+    0.05, 0.01 and 0.001, two significant digits for values in [0.050, 0.060)
+    and 'n/s' otherwise.
     `ns_label` is accepted and ignored, for call-site compatibility.
     """
     return gt_pstar(p)

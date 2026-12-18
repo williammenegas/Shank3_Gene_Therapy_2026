@@ -1,5 +1,4 @@
-"""
-fig6_df_linkscores.py
+"""fig6_df_linkscores.py
 
 Figure 6, panel d and the upper part of panel f: distributions of the link
 score by group, per domain and combined, in the test condition.
@@ -7,14 +6,23 @@ score by group, per domain and combined, in the test condition.
 Data. marm_beh_all.mat, marm_soc_all.mat, marm_cog_all.mat and
 marm_fmri_all.mat, test-condition fields (<domain>_<group>_t).
 
-Link score. Eta is the linear predictor of the ridge-penalized logistic
-regression fitted on the WT-versus-SH contrast within each domain (lambda =
-5.0, IRLS, intercept unpenalized): eta = b + sum_j w_j * z_ij, where w_j are
-the fitted ridge coefficients and z_ij is animal i's pooled z-score on
-endpoint j. The ridge penalty makes correlated endpoints share weight rather
-than each contributing in full. GT animals are not used to fit the model;
-they are scored on the held-out axis by averaging the five cross-validation
-fold models. Panel c shows the same models as S curves.
+We recalculated the cognitive endpoints and updated the individual
+and combined link scores using the models in Fig. 6c. The link score
+is the linear predictor of a ridge logistic regression fitted to WT
+and SH animals (penalty 5, IRLS, unpenalized intercept). It combines
+the available standardized measurements using the fitted weights.
+
+To prevent data leakage from dyad-level measurements, we assigned both
+members of each WT social-test pair to the same cross-validation fold
+whenever both animals were included. Within each
+fold, we estimated each feature's mean and standard deviation using only
+the training animals. We used those values to standardize the held-out
+animals.
+
+WT and SH scores use the full fit with pooled standardization. GT scores
+average predictions from the five models fitted during cross-validation. GT
+observations are excluded from supervised fitting. Earlier SH observations
+from the same animals can enter training.
 
 Display. One box per group: median and quartiles, with whiskers running to
 the data extremes rather than to 1.5*IQR, since at these group sizes a Tukey
@@ -37,8 +45,8 @@ with group, GT animals being more completely measured than WT and SH, so the
 combined column compares partly extrapolated WT and SH against more fully
 measured GT. Coverage counts are printed to the console.
 
-Point jitter is unseeded, so horizontal offsets of individual animals differ
-slightly between runs.
+A separate random generator sets the horizontal jitter of points. The
+jitter can vary between runs without affecting scores or fold assignments.
 """
 
 import os

@@ -1,25 +1,21 @@
 """
 Figure 1, panel n: striatum, synaptic protein levels by western blot.
 
-Seven synaptic proteins on the x axis. For each protein, the script plots SH
-and GT relative expression, normalized to WT = 1.0 (dotted reference line).
-Light gray lines connect the SH and GT lanes collected on the same gel set.
-Bold markers are the mean with s.e.m. whiskers.
+Each protein's SH and GT markers show the mean and SEM over the gel sets
+that measured that protein. Gray lines connect SH and GT measurements in
+the same set. The dotted line at 1 marks the WT reference. The normalization
+method can yield individual WT ratios slightly above 1, such as 1.02.
+The statistical tests use the measured WT ratios.
 
-Statistics: every gel set carries one WT, one SH and one GT lane per protein,
-so averaging across the seven proteins within a gel set gives one value per
-group per gel set. The gel set is the experimental unit (2 mice pooled per
-preparation): n = 6 sets for striatum. Those gel-set means are tested with a
-one-way repeated-measures ANOVA across the three groups, followed by paired
-t-tests on the same gel-set means with Holm adjustment across the three
-pairs. Significance labels use the house scale: * p < 0.05, ** p < 0.01,
-*** p < 0.001, the literal '0.05' for p in [0.050, 0.060), and 'n/s'
-otherwise.
+The six striatal gel sets are the experimental units (two mice pooled per
+preparation). Sets 1-4 measure all seven proteins. Sets 5-6 measure GluR2
+and NR2B only. Each group contributes the mean of its measured proteins per
+set. Each set has equal weight in the repeated-measures ANOVA and the three
+paired t-tests, with Holm correction for the three contrasts.
 
-The data file is named for an earlier panel lettering: cortex data are in
-panel_n_cortex_western.mat and striatum data in panel_m_striatum_western.mat,
-while the published panels are m = cortex and n = striatum. The panel letter
-does not follow from the file name.
+Fig. 1m uses the cortex measurements in `panel_n_cortex_western.mat`. Fig. 1n
+uses the striatum measurements in `panel_m_striatum_western.mat`. The panel
+letters in the filenames differ from those in the paper.
 
 Data: panel_m_striatum_western.mat
 """
@@ -28,7 +24,6 @@ import os
 import sys
 import numpy as np
 import matplotlib.pyplot as plt
-from scipy.stats import studentized_range
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from gtstyle import *  # noqa: E402,F403
@@ -48,18 +43,7 @@ DX = 0.19          # horizontal offset of the SH and GT columns from the protein
 
 
 def _gelset_rm_anova(value, group, setnum, gnames=("WT", "SH", "GT")):
-    """Gel-set repeated-measures ANOVA, the test annotated on the panel and
-    reported in Supplementary Table 1.
-
-    Every gel set carries one WT, one SH and one GT lane per protein, so
-    averaging across the seven proteins within a gel set gives one value per
-    group per gel set. The gel set is the experimental unit (2 mice pooled
-    per preparation): n = 4 sets for cortex, 6 for striatum. That matrix is
-    tested with a one-way repeated-measures ANOVA across the three groups,
-    then paired t-tests on the same gel-set means with Holm adjustment across
-    the three pairs.
-    """
-    import numpy as np
+    """Test equally weighted sets, averaging measured ratios within set/group."""
     from scipy import stats as _ss
 
     value = np.asarray(value, float).ravel()
@@ -73,7 +57,8 @@ def _gelset_rm_anova(value, group, setnum, gnames=("WT", "SH", "GT")):
             m = (sn == s) & (group == g)
             if m.any():
                 Y[i, j] = np.nanmean(value[m])
-    Y = Y[~np.isnan(Y).any(axis=1)]
+    if not np.isfinite(Y).all():
+        raise ValueError("Each gel set must have a measured mean for all groups")
     n, k = Y.shape
 
     gm = Y.mean()
@@ -176,10 +161,9 @@ def main(data_dir=DATA, out_dir=HERE, panel_letter="n",
 
     gt_panelLetter(ax, panel_letter, STY)
 
-    # Statistics: gel-set repeated-measures ANOVA, as annotated on the panel.
+    # Each measured gel-set mean contributes once, including sets 5 and 6.
     R = _gelset_rm_anova(value, group, setnum)
     p_omni = R["p_omnibus"]
-    t_shgt, p_shgt, q_shgt = R["t"][1], R["p"][1], R["q"][1]
 
     pstr = (f"F({R['df1']},{R['df2']}) = {R['F']:.1f}, "
             + ("p<0.0001" if p_omni < 1e-4 else f"p = {p_omni:.2g}"))

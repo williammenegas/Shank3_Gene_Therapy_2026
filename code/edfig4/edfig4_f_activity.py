@@ -2,9 +2,9 @@
 
 Data: `Figure_S4f_data.mat`, variables `wt1`/`wt2`, `sh1`/`sh2` and
 `gt1`/`gt2`, per-animal vectors padded to 1000 slots with NaN. The plotted
-quantity is the per-animal ratio x1 / (x1 + x2). NaN propagates through the
-ratio wherever either operand is NaN, so the plotted vector has the same
-missing-data pattern as the inputs.
+quantity is the share of movements away from the partner. Each minute
+contributes equally. Sum states 23 and 24 for x1 (away) and 29 and 34
+for x2 (toward). Plot x1 / (x1 + x2), leaving zero denominators missing.
 
 Plot: box and density-jittered scatter, one group per x position (WT, SH, GT),
 figure size 1.821 x 2.000 in. Boxes show the median and quartiles, and
@@ -44,9 +44,14 @@ def main(data_dir=DATA, out_dir=HERE):
     gt1 = np.asarray(S.gt1, dtype=float).ravel()
     gt2 = np.asarray(S.gt2, dtype=float).ravel()
 
-    r1 = wt1 / (wt1 + wt2)
-    r2 = sh1 / (sh1 + sh2)
-    r3 = gt1 / (gt1 + gt2)
+    def away_fraction(away, toward):
+        total = away + toward
+        return np.divide(away, total, out=np.full_like(total, np.nan),
+                         where=np.isfinite(total) & (total != 0))
+
+    r1 = away_fraction(wt1, wt2)
+    r2 = away_fraction(sh1, sh2)
+    r3 = away_fraction(gt1, gt2)
 
     fig, ax = gt_boxscatter_figure(STY, fig_w=1.821, fig_h=2.000)
     gt_colorboxplot(ax, [r1, r2, r3], STY, whisker=0.75, rng=rng)
@@ -55,7 +60,7 @@ def main(data_dir=DATA, out_dir=HERE):
     ax.set_xlim(0.5, 3.5)
     ax.set_ylim(0.4, 0.6)
     gt_boxsig(ax, STY)          # three-group comparison, drawn after set_ylim
-    ax.set_ylabel("Ratio (toward / away)", fontname=STY.font.name, fontsize=STY.font.lab)
+    ax.set_ylabel("Away / (toward + away)", fontname=STY.font.name, fontsize=STY.font.lab)
     gt_axes(ax, STY)
     gt_color_xticklabels(ax, STY)
     gt_figStyle(fig, STY)

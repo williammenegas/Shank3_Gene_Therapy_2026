@@ -1,7 +1,9 @@
 """Extended Data Figure 4, panel h: time at rest, WT/SH/GT.
 
 Data: `Figure_S4h_data.mat`, variables `wt_mat`, `sh_mat` and `gt_mat`,
-per-observation vectors padded to 1000 slots with NaN.
+animal-ID vectors padded to 1000 slots with NaN. Slot 117 in sh_mat
+is missing because the animal was misidentified during home-cage recordings.
+The separate pair tests retained SH 117.
 
 Plot: box and density-jittered scatter, one group per x position (WT, SH, GT),
 figure size 1.821 x 2.000 in. Boxes show the median and quartiles, and

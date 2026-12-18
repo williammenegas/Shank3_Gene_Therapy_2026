@@ -1,32 +1,22 @@
-"""
-fig4_g_touch_distributions.py
+"""Fig. 4g. Example touches and the most probable state at each touch.
 
-Figure 4, panel g: touch-by-touch sequences for one example animal per group
-(WT, SH, GT).
+We updated the example traces after refitting the five-state GLM-HMM
+in Fig. 4i to the corrected touch sequences. We scored each animal's
+complete sequence with one neutral interval between sessions before
+selecting the 100 touches shown in each example.
 
-Data. example_snippets.mat, in this panel's data folder, holds the three example
-animals, rows 269 (WT), 112 (SH) and 110 (GT), the same animals shown in panel
-e, over the plotted window of 100 touches (WINDOWS: touches 901-1000 for WT,
-581-680 for SH and 889-988 for GT, counted over all five session types joined
-end to end) plus MARGIN = 4 touches on each side, which the axis limits cut:
-  wt_center, sh_center, gt_center   1 for a touch in the tablet center
-                                     (1 - y_touches > 0.3), 0 for an outer touch
-  wt_state, sh_state, gt_state       the most probable state of the GLM-HMM of
-                                     panel i (fig4_i_glmhmm.py) at each touch,
-                                     relabeled 1..K in ascending order of pooled
-                                     center bias, so a higher line means a more
-                                     center-biased state and the labeling is
-                                     comparable across the three examples
+The model uses tasks 1, 4 and 5. The displayed windows count classified
+touches on tasks 4 and 5 only. They cover touches 773–872 for WT 269,
+432–531 for SH 112 and 652–751 for GT 110. Numbering starts at 1.
 
-The script writes six sub-panels, in rows of three (WT, SH, GT):
+In example_snippets.mat, the wt_center, sh_center and gt_center arrays
+store 1 for center touches (1 - |y| > 0.25) and 0 for edge touches.
+The wt_state, sh_state and gt_state arrays give the most probable state
+at the same touches, ranked from 1 to 5 by increasing median center bias
+across groups. Four extra touches at each end lie outside the plot.
 
-  p1-p3  Raster of the touches over the window: a center touch is drawn at 1 and
-         an outer touch at 0. The first and last touch of the window are drawn
-         at 0 for display.
-  p4-p6  The state per touch over the same window, as a step line.
-
-The panel is descriptive; no statistical test is applied. The state line is
-a decode of the fitted model, not a test.
+Panels p1–p3 show the touch rasters and p4–p6 show the corresponding
+state traces in WT, SH and GT order. No statistical test is applied.
 """
 
 import os
@@ -41,7 +31,7 @@ from gtstyle import *  # noqa: E402,F403
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "data", "fig4", "fig4_g_touch_distributions")
 
-WINDOWS = {"wt": (901, 1000), "sh": (581, 680), "gt": (889, 988)}
+WINDOWS = {"wt": (773, 872), "sh": (432, 531), "gt": (652, 751)}
 MARGIN = 4                     # touches stored on each side of the window
 N_STATES = 5                   # GLM-HMM states, labeled 1..N_STATES
 
@@ -91,16 +81,13 @@ def main(data_dir=DATA, out_dir=HERE):
     # p1-p3: center/outer raster over each example's touch window.
     for name, color in (("wt", STY.cmean[0]), ("sh", STY.cmean[1]), ("gt", STY.cmean[2])):
         first, last = WINDOWS[name]
-        shown = np.asarray(E[f"{name}_center"], dtype=float).ravel().copy()
-        # Display convention: the first and last touch of the window are drawn at 0.
-        shown[MARGIN] = 0
-        shown[MARGIN + last - first] = 0
+        shown = np.asarray(E[f"{name}_center"], dtype=float).ravel()
         fig, ax = plt.subplots(figsize=(1.020, 0.610), facecolor="w")
         ax.scatter(np.arange(first - MARGIN, last + MARGIN + 1), shown, s=STY.mk.pt,
                    c=[color], marker="s", edgecolors="none")
         ax.set_xlim(first, last)
         ax.set_ylim(-0.5, 1.5)
-        _finish_axes(fig, ax, STY, xticks=[first + 19, first + 59, last], yticks=[-0.5, 0.5, 1.5])
+        _finish_axes(fig, ax, STY, xticks=[first + 19, first + 59, last], yticks=[0, 1])
         gt_figStyle(fig, STY)
         figs.append((f"raster_{name}", fig))
 
@@ -112,7 +99,8 @@ def main(data_dir=DATA, out_dir=HERE):
         figs.append((f"stateline_{name}", fig))
 
     for i, (stem, fig) in enumerate(figs, start=1):
-        gt_saveFig(fig, f"fig4_g_touch_distributions_p{i}_{stem}", out_dir)
+        gt_saveFig(fig, f"fig4_g_touch_distributions_p{i}_{stem}", out_dir,
+                   eps_from_pdf=(i <= 3))
 
     return [f for _, f in figs]
 

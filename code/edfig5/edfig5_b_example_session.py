@@ -1,15 +1,12 @@
 """Extended Data Figure 5, panel b: time near the stimulus against time in
 each behavior category, one example animal.
 
-Data: `hlabel_Red_sparky_1_control_2_12months.csv`, a 60 fps frame-by-frame
-ethogram state code (1-80), and
-`stim_dist_red_sparky_1_control_2_12months.csv`, the per-frame distance to
-the enrichment stimulus (the bed). This script plots only this one animal
-(Red) and does not read the other tracked animals.
-
-Data selection: the first 1201 samples of the distance trace are discarded
-before use. Raw per-frame state codes are renumbered through the fixed
-80-entry permutation LIST_5 before category membership is tested.
+Data. The Red animal's state labels (1-80) and bed-proximity mask come
+from hlabel_Red_sparky_1_control_2_12months.csv and
+stim_dist_red_sparky_1_control_2_12months.csv. Both use 60 frames per
+second. The mask starts 20 seconds before the labels. Skip the first
+1,200 mask frames, align one frame to each label and leave the trailing
+sample unused. LIST_5 maps raw state codes to the displayed categories.
 
 Binning: frames are grouped into non-overlapping 10-minute windows
 (60 fps x 600 s = 36000 frames; any trailing partial window is dropped). Within
@@ -22,7 +19,7 @@ INDS_7 listed below. For each window, x is the fraction of frames in that
 category and y the fraction of frames near the bed (distance < BED_THRESH =
 100). A dashed gray ordinary-least-squares line is drawn through each
 category's points for display; slope and intercept are printed at run time.
-Axes are fixed to x in [0, 0.6] and y in [0, 1].
+The axes show percentages, from 0 to 60 on x and 0 to 100 on y.
 
 The panel is descriptive; no statistical test is applied.
 """
@@ -100,17 +97,14 @@ def main(data_dir=DATA, out_dir=HERE):
 
     rB = np.loadtxt(os.path.join(DATA_HLABEL, HLABEL_RED))
     dist_red = np.loadtxt(os.path.join(data_dir, DIST_RED), delimiter=",")
-    dist_red = dist_red[1201:]          # discard the first 1201 samples
+    dist_red = dist_red[1200:1200 + rB.size]
+    if dist_red.size != rB.size:
+        raise ValueError("Expected one bed-proximity sample per state label")
 
     hlabel_r = LIST_5[rB.astype(int) - 1]
 
     labels = hlabel_r
-    dist = dist_red
-    n = min(labels.size, dist.size)
-    labels = labels[:n]
-    dist = dist[:n]
-
-    near_bed = dist < BED_THRESH
+    near_bed = dist_red < BED_THRESH
     y_full = chunk_frac_logical(near_bed, CHUNK_FR)
 
     fig, axes = plt.subplots(1, len(CATS), figsize=(7.4, 1.6), facecolor="w")

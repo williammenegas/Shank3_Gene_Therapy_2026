@@ -1,28 +1,42 @@
 """Extended Data Figure 3, panels g and h: CRISPR off-target summary.
 
-Two marmoset founders were whole-genome sequenced together with close
-relatives: Kelle (43 bp deletion; trio Kelle / Zoroark / 17-B121) and Spock
-(G insertion; father Zoroark plus maternal grandparents Miles and Tildy).
-GATK-called heterozygous sites absent from the relevant relatives form a
-permissive candidate de-novo / off-target set per founder:
+We analyzed whole-genome sequencing data from two marmoset founders,
+Kelle (43 bp deletion) and Spock (G insertion), and their relatives.
+
+We keep a GATK row if the founder's genotype differs from every sampled
+relative's genotype. We ignore allele order and phase and include both
+homozygous and heterozygous calls.
+
+For Kelle, comparison with both parents (Zoroark and 17-B121) yields
+9,530 records. For Spock, comparison with the father (Zoroark) and
+maternal grandparents (Miles and Tildy) yields 5,277 records.
+
+In the separate bcftools trio-dnm2 table, we keep each row where
+Kelle's variant allele fraction (VAF) is greater than zero. This is
+the only filter. It retains 63,720 records at 56,032 distinct
+genomic positions, defined by chromosome and start (CHROM, POS0).
+
+A site with multiple alternate alleles can produce several rows at
+the same position. We count each qualifying row once. The tables omit
+the reference and alternate alleles (REF and ALT), so matching rows
+alone cannot establish whether they represent the same variant.
+
+The depth plot uses read depth (DP), the fifth field in the founder's
+sample column. The last field in the bcftools sample column is VAF.
 
     Founder_K_variants.txt                        Kelle, GATK
     Founder_S_variants.txt                        Spock, GATK
-    Founder_K_variants_from_bcftoolstriodnm2.txt  Kelle, bcftools trio-dnm2,
-        filtered on VAF > 0 only, as a second caller
+    Founder_K_variants_from_bcftoolstriodnm2.txt  Kelle, bcftools trio-dnm2
 
 CRISPOR (Concordet & Haeussler 2018) was run for the two guide RNAs used
 (guideA, guideE) against the marmoset T2T assembly, allowing up to four
 mismatches. The script reads the CRISPOR predictions from
 CRISPOR_offtarget_predictions_guideA.tsv and _guideE.tsv.
 
-This script recomputes the site counts from those files and prints them, and
-computes the distance from every candidate site in each founder variant set
-to the nearest CRISPOR-predicted off-target locus on the same chromosome.
-Every founder set is compared against the union of the guideA and guideE
-predictions. Candidate sites on chromosomes carrying no predicted off-target
-site are assigned an infinite distance and are excluded from the
-within-threshold count.
+For each retained record, the script measures the distance to the nearest
+CRISPOR prediction for either guide on the same chromosome. Records on
+chromosomes without a prediction have infinite distance and are excluded
+from the count within the threshold.
 
 THRESH_BP (10 bp) is the proximity threshold used to call a candidate site
 coincident with a predicted off-target locus, and is drawn as a dashed
@@ -54,8 +68,9 @@ import matplotlib.patches as mpatches
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from gtstyle import central_output_dir  # noqa: E402
-from gtstyle import gt_init, gt_style  # noqa: E402
+from edfig3._common import read_records  # noqa: E402
+from gtstyle import central_output_dir, gt_init, gt_style  # noqa: E402
+from gtstyle.plotting import save_pdf_eps  # noqa: E402
 
 DATA = os.path.join(HERE, "..", "..", "data", "edfig3")
 
@@ -106,12 +121,12 @@ def _genic_category(desc):
 
 def _founder_depth(V):
     """Per-site read depth (DP) for the founder sample (column index 5),
-    parsed from the trailing ';DP' field, e.g. 'Kelle;0|1;99;37,5;42'."""
+    parsed from field 5 (before DNM and VAF in the bcftools export), e.g. 'Kelle;0|1;99;37,5;42'."""
     col = V.columns[5]
     dp = []
     for s in V[col].astype(str):
         try:
-            dp.append(int(s.split(";")[-1]))
+            dp.append(int(s.split(";")[4]))
         except (ValueError, IndexError):
             pass
     return np.array(dp, dtype=float)
@@ -146,7 +161,7 @@ def _extended_panels(guides, offtargets_union, data_dir, out_dir, STY):
     var_by_chrom = {}
     depths = {}
     for name, fname in VARIANT_FILES.items():
-        V = pd.read_csv(os.path.join(data_dir, fname), sep="\t")
+        V = read_records(data_dir, fname)
         depths[name] = _founder_depth(V)
         for chrom, sub in V.groupby("CHROM"):
             arr = np.sort(sub["POS0"].to_numpy())
@@ -196,7 +211,7 @@ def _extended_panels(guides, offtargets_union, data_dir, out_dir, STY):
     # (3) cross-caller distance overlay -------------------------------------
     ax = axes[1, 0]
     for name, fname in VARIANT_FILES.items():
-        V = pd.read_csv(os.path.join(data_dir, fname), sep="\t")
+        V = read_records(data_dir, fname)
         d = _nearest_distance(V, offtargets_union)
         d = d[np.isfinite(d)]
         ax.hist(np.log10(d + 1), bins=40, histtype="step",
@@ -242,7 +257,7 @@ def _extended_panels(guides, offtargets_union, data_dir, out_dir, STY):
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     p = os.path.join(out_dir, "edfig3_gh_offtarget_summary_extended.png")
     fig.savefig(p, dpi=200, facecolor="w")
-    fig.savefig(p.replace(".png", ".pdf"), facecolor="w")
+    save_pdf_eps(fig, p.replace(".png", ".pdf"), facecolor="w")
     print(f"saved {p}")
 
     # (5) top predicted off-targets table -----------------------------------
@@ -327,15 +342,15 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), show=False):
     fig1.tight_layout(rect=(0, 0, 1, 0.93))
     p1 = os.path.join(out_dir, "edfig3_gh_offtarget_summary_predictions.png")
     fig1.savefig(p1, dpi=200, facecolor="w")
-    fig1.savefig(p1.replace(".png", ".pdf"), facecolor="w")
+    save_pdf_eps(fig1, p1.replace(".png", ".pdf"), facecolor="w")
     print(f"\nsaved {p1}")
 
     # ---- WGS variant sets, distance to nearest predicted off-target -------
     fig2, axes2 = plt.subplots(1, 3, figsize=(13, 4.2), sharey=True)
-    print(f"\n{'Variant set':<32s} {'n sites':>10s} {'min dist (bp)':>15s} {f'n within {THRESH_BP}bp':>15s}")
+    print(f"\n{'Variant set':<32s} {'records':>10s} {'min dist (bp)':>15s} {f'n within {THRESH_BP}bp':>15s}")
     print("-" * 76)
     for i, (name, fname) in enumerate(VARIANT_FILES.items()):
-        V = pd.read_csv(os.path.join(data_dir, fname), sep="\t")
+        V = read_records(data_dir, fname)
         dist = _nearest_distance(V, offtargets_union)
         finite = dist[np.isfinite(dist)]
         n_within = int(np.sum(dist <= THRESH_BP))
@@ -350,24 +365,24 @@ def main(data_dir=DATA, out_dir=central_output_dir(HERE), show=False):
                   label=f"{THRESH_BP} bp threshold")
         ax.set_xlabel("log10(distance to nearest\npredicted off-target site + 1 bp)", fontsize=STY.font.lab)
         if i == 0:
-            ax.set_ylabel("Number of candidate\nde-novo/off-target sites")
+            ax.set_ylabel("Number of candidate\nfounder records")
         ax.set_title(f"{name}\n(n={len(V)}, closest = {min_dist:,.0f} bp)", fontsize=STY.font.title)
         ax.legend(fontsize=7, frameon=False, loc="upper left")
         ax.tick_params(direction="out")
         for s in ("top", "right"):
             ax.spines[s].set_visible(False)
 
-    fig2.suptitle("Distance from candidate de-novo/off-target sites to nearest CRISPOR "
+    fig2.suptitle("Distance from founder records to nearest CRISPOR "
                  "prediction", fontsize=STY.font.title, fontweight="bold")
     fig2.tight_layout(rect=(0, 0, 1, 0.90))
     p2 = os.path.join(out_dir, "edfig3_gh_offtarget_summary_distance_to_variants.png")
     fig2.savefig(p2, dpi=200, facecolor="w")
-    fig2.savefig(p2.replace(".png", ".pdf"), facecolor="w")
+    save_pdf_eps(fig2, p2.replace(".png", ".pdf"), facecolor="w")
     print(f"\nsaved {p2}")
 
-    print("\n0 sites within 10 bp of a CRISPOR-predicted off-target locus, in "
+    print("\n0 records within 10 bp of a CRISPOR-predicted off-target locus, in "
           "all three variant sets" if all(
-              np.sum(_nearest_distance(pd.read_csv(os.path.join(data_dir, f), sep="\t"),
+              np.sum(_nearest_distance(read_records(data_dir, f),
                                        offtargets_union) <= THRESH_BP) == 0
               for f in VARIANT_FILES.values())
           else "At least one variant set has sites within the threshold distance")

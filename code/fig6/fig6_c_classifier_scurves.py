@@ -1,5 +1,4 @@
-"""
-fig6_c_classifier_scurves.py
+"""fig6_c_classifier_scurves.py
 
 Figure 6, panel c: probability of being WT-like as a function of the link
 score, per domain and combined, in the test condition.
@@ -7,24 +6,27 @@ score, per domain and combined, in the test condition.
 Data. marm_beh_all.mat, marm_soc_all.mat, marm_cog_all.mat and
 marm_fmri_all.mat, test-condition fields (<domain>_<group>_t).
 
-Method. Within each domain the four endpoints are pooled z-scored across all
-three groups, which preserves group separation, and a ridge-penalized
-logistic regression is fitted to the WT-versus-SH contrast (lambda = 5.0,
-fitted by IRLS, intercept unpenalized). There is no separate step to collapse
-redundant endpoints: the ridge penalty makes correlated endpoints share
-weight instead of each contributing in full. The endpoint correlation
-structure itself is shown in panel f.
+We recalculated the cognitive endpoints and updated the classifier
+scores and AUROCs for the individual domains and the combined model.
+Each model uses ridge logistic regression to distinguish WT from SH
+(penalty 5, fitted by IRLS with an unpenalized intercept). The ridge
+penalty distributes weight across correlated endpoints. The link score
+eta is the intercept plus the weighted sum of standardized features,
+adjusted for the measurements available for each animal.
 
-The link score eta is the linear predictor of that model,
-eta = b + sum_j w_j * z_ij, where w_j are the fitted ridge coefficients and
-z_ij is animal i's pooled z-score on endpoint j. Animals with missing
-endpoints are rescaled by the total absolute weight of the endpoints they do
-have.
+To prevent data leakage from dyad-level measurements, we assigned both
+members of each WT social-test pair to the same cross-validation fold
+whenever both animals were included. Within each
+fold, we estimated each feature's mean and standard deviation using only
+the training animals. We used those values to standardize the held-out
+animals.
 
-GT animals are not used to fit the model. They are scored on the held-out
-WT-versus-SH axis by averaging the predictions of the five cross-validation
-fold models. The AUROC in each title is the out-of-fold AUROC of the
-WT-versus-SH classifier under the same 5-fold split.
+Each AUROC uses held-out WT and SH predictions from five folds. The
+displayed WT and SH scores use the full fit with pooled standardization.
+GT scores average the predictions of the five models, each using its
+own training means and standard deviations. GT observations are excluded
+from supervised fitting. Earlier SH observations from four of the same
+animals can enter training.
 
 Display. The curve is the logistic map eta -> P(WT-like) = 1/(1 + exp(-eta)),
 with eta = 0 (P = 0.5) the decision boundary. Each point is one animal and

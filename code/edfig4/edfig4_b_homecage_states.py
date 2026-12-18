@@ -1,28 +1,19 @@
 """Extended Data Figure 4, panel b: behavioral-state usage maps, WT/SH/GT.
 
-Data: `Figure_S4b_data.mat`, holding `wt_state_usage`, `sh_state_usage` and
-`gt_state_usage`, each 1000 sessions x 80 behavioral states. Averaging over
-sessions (ignoring NaN) gives the per-state usage fraction for each group.
+Figure_2a_data.mat stores a 1,000 by 80 matrix for each group. Rows
+use one-based animal IDs and unused slots contain NaNs. For ages 4 to
+20 months inclusive, each recording contributes its fractions of valid
+state labels (1 to 80) over complete hours from the start, or over all
+recorded frames for durations under one hour. Each hour has 216,000
+frames at 60 Hz. We average recordings equally within animals, then
+animals equally within groups. Adults and WT animals housed with SH or
+GT animals are excluded from the WT group.
 
-This script produces two figures per group, six in total.
-
-  1. State map. Example t-SNE coordinates
-     (`hcoord_Red_sparky_1_control_2_12months.csv`, 660000 x 2) and their raw
-     state labels (`hlabel_Red_sparky_1_control_2_12months.csv`, codes 1-80)
-     are relabeled through the fixed permutation LIST_5. Each state is drawn
-     as one dot at the median (x, y) of its points, with area 250 * alpha,
-     where alpha = clip(density * 20, 0.2, 0.8) and density is that state's
-     share of the example points. Color comes from a 17-anchor RGB colormap
-     interpolated to 80 states in CIELAB (D65 sRGB <-> CIELAB conversion is
-     implemented locally in rgb2lab/lab2rgb); the colormap is presentational
-     and feeds no computed quantity.
-
-     The map is built from the same example coordinates and labels for every
-     group, so the three state maps are identical; the group-specific usage
-     values appear in the bar chart below.
-
-  2. Bar chart of the group's mean per-state usage, one bar per state 1-80 in
-     the same colormap, y axis fixed to [0, 0.075].
+The bars show these group means as percentages on a 0 to 7.5% axis.
+Each state has a common color and position across groups. The position
+is the median of its t-SNE coordinates from the labeled example after
+applying LIST_5. The area of the dot is 250 times the group's mean state
+fraction multiplied by 20 and clipped to the interval 0.2 to 0.8.
 
 The panel is descriptive; no statistical test is applied.
 """
@@ -124,21 +115,19 @@ def _make_cmap(n=80):
     return np.clip(cm, 0, 1)
 
 
-def _tsne_watershed_scatter(ax, x, y, labels, cmap, num_labels=80, title=""):
+def _tsne_watershed_scatter(ax, x, y, labels, cmap, usage_to_plot, num_labels=80, title=""):
     """Draw one marker per behavioral state at the median (x, y) of that
-    state's points, sized by the state's share of all points.
+    state's points, sized by its mean usage in this group.
 
     Coordinates are the native t-SNE values, which span about -92..96,
     the range the published panel uses. Marker area is
-    250 * clip(density * 20, 0.2, 0.8).
+    250 * clip(usage_to_plot * 20, 0.2, 0.8).
     """
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     labels = np.asarray(labels, dtype=int)
 
-    density_per_label = np.array([(labels == i).sum() for i in range(1, num_labels + 1)], dtype=float)
-    density_per_label = density_per_label / density_per_label.sum()
-    alpha_values = np.clip(density_per_label * 20, 0.2, 0.8)
+    alpha_values = np.clip(np.asarray(usage_to_plot) * 20, 0.2, 0.8)
 
     for f in range(1, num_labels + 1):
         m = labels == f
@@ -186,10 +175,9 @@ def main(data_dir=DATA, out_dir=HERE):
         print(f"  {name}: usage_to_plot sum={usage_to_plot.sum():.4f}, "
               f"min={usage_to_plot.min():.5f}, max={usage_to_plot.max():.5f}")
 
-        # ---- state map (built from the shared example coordinates and
-        # labels, so it is the same for all three groups) ----
+        # Common state positions, with areas based on this group's usage.
         fig_w, ax_w = plt.subplots(figsize=(4.5, 4.5), facecolor="white")
-        _tsne_watershed_scatter(ax_w, rT[:, 0], rT[:, 1], hlabel_r, cmap,
+        _tsne_watershed_scatter(ax_w, rT[:, 0], rT[:, 1], hlabel_r, cmap, usage_to_plot,
                                 title=name.upper())
         gt_figStyle(fig_w, STY)
         figs.append((f"edfig4_b_homecage_states_watershed_{name}", fig_w))

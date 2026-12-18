@@ -11,6 +11,7 @@ Contents
     gt_panelLetter          bold panel letter outside the axes
     gt_drawSig              significance bracket with a star or 'n/s' label
     gt_saveFig              vector PDF/EPS export at exact physical size
+    save_pdf_eps            paired export with PDF transparency flattening
     central_output_dir      figure-code directory -> central output directory
     gt_barpanel_figure      pinned three-group bar figure and axes
     gt_bar3                 bar + swarm + SEM panel body
@@ -413,13 +414,56 @@ def central_output_dir(path, name=None):
     return str(path)
 
 
-def gt_saveFig(fig, name, outdir=None, also_pdf=True, also_eps=True):
+def save_pdf_eps(fig, pdf_path, **kwargs):
+    """Save the PDF and its EPS companion with the same page settings.
+
+    Ghostscript flattens translucent layers when converting the PDF to EPS.
+    Without Ghostscript, use Matplotlib's native EPS exporter, which draws
+    translucent vector objects opaque.
+    """
+    import shutil
+    import subprocess
+
+    fig.savefig(pdf_path, **kwargs)
+    eps_path = os.path.splitext(pdf_path)[0] + ".eps"
+    for name in ("gs", "gswin64c", "gswin32c", "mgs"):
+        gs = shutil.which(name)
+        if gs:
+            subprocess.run([gs, "-q", "-dSAFER", "-dBATCH", "-dNOPAUSE",
+                            "-sDEVICE=eps2write", "-sOutputFile=" + eps_path,
+                            "-f", pdf_path], check=True)
+            return
+    converter = shutil.which("pdftops")
+    if converter:
+        subprocess.run([converter, "-eps", pdf_path, eps_path], check=True)
+        return
+    if os.path.basename(pdf_path).startswith(("edfig4_c_", "edfig4_d_", "edfig5_c_",
+                                             "edfig5_h_", "edfig12_a_")):
+        from io import BytesIO
+        from matplotlib.figure import Figure
+        with BytesIO() as buf:
+            fig.savefig(buf, format="png", **{**kwargs, "dpi": 600, "facecolor": "w"})
+            buf.seek(0)
+            rgba = plt.imread(buf, format="png")
+        h, w = rgba.shape[:2]
+        flattened = Figure(figsize=(w / 600, h / 600), dpi=600)
+        flattened.figimage(rgba)
+        flattened.savefig(eps_path, format="eps", dpi=600)
+        return
+    with plt.rc_context({"ps.fonttype": 3}):
+        fig.savefig(eps_path, format="eps", **kwargs)
+
+
+def gt_saveFig(fig, name, outdir=None, also_pdf=True, also_eps=True, *,
+               eps_from_pdf=True):
     """Export a figure as vector art at its exact physical size.
 
     name: output stem, or a path whose directory is used when outdir is None.
     outdir: destination directory; routed through central_output_dir.
     also_pdf, also_eps: which formats to write. Returns the list of paths
     written.
+    eps_from_pdf: use the PDF for EPS export when writing both formats
+    to keep font rendering consistent across PostScript viewers.
 
     bbox_inches=None is passed explicitly so that an rcParams default of
     'tight' cannot crop the output to its drawn content, which would discard
@@ -441,19 +485,31 @@ def gt_saveFig(fig, name, outdir=None, also_pdf=True, also_eps=True):
     outdir = central_output_dir(outdir, name)
     os.makedirs(outdir, exist_ok=True)
     written = []
+    fpath = os.path.join(outdir, name + ".eps")
+    ppath = os.path.join(outdir, name + ".pdf")
+    bounds = None
+    if name.startswith(("fig2_a_", "fig2_d_", "fig2_e_", "fig2_h_",
+                        "fig3_b_head_angle_p1", "fig3_b_head_angle_p2", "fig3_b_head_angle_p3",
+                        "fig3_g_", "fig3_h_bout_trajectories_p1", "fig3_h_bout_trajectories_p2",
+                        "fig3_h_bout_trajectories_p3", "fig3_j_", "fig3_k_",
+                        "fig5_b_", "fig5_d_", "edfig4_b_homecage_states_bar_", "edfig5_b_")):
+        from matplotlib.transforms import Bbox
+        fig.canvas.draw()
+        bounds = Bbox.union([fig.bbox_inches, fig.get_tightbbox().padded(3 / 72)])
+    if eps_from_pdf and also_eps and also_pdf:
+        save_pdf_eps(fig, ppath, bbox_inches=bounds, facecolor="w")
+        written.extend([fpath, ppath])
+    else:
+        if also_eps:
+            with plt.rc_context({"ps.fonttype": 3}):
+                fig.savefig(fpath, format="eps", bbox_inches=bounds, facecolor="w")
+            written.append(fpath)
+        if also_pdf:
+            fig.savefig(ppath, format="pdf", bbox_inches=bounds, facecolor="w")
+            written.append(ppath)
 
-    if also_eps:
-        fpath = os.path.join(outdir, name + ".eps")
-        fig.savefig(fpath, format="eps", bbox_inches=None, facecolor="w")
-        print(f"  saved {fpath}")
-        written.append(fpath)
-
-    if also_pdf:
-        ppath = os.path.join(outdir, name + ".pdf")
-        fig.savefig(ppath, format="pdf", bbox_inches=None, facecolor="w")
-        print(f"  saved {ppath}")
-        written.append(ppath)
-
+    for path in written:
+        print(f"  saved {path}")
     return written
 
 

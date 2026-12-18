@@ -1,38 +1,33 @@
-"""Extended Data Figure 7, panel c: touch-position density maps for wild type,
-Shank3 and gene therapy.
+"""ED Fig. 7c. Touch positions pooled within each treatment group.
 
-Data, in this panel's data folder: `x_touches_data.mat` (`wt_x`, `sh_x`,
-`gt_x`) and `y_touches_data.mat` (`wt_y`, `sh_y`, `gt_y`) hold, for every
-animal, its x_touches and y_touches over session types 1, 2 and 3, pooled and
-resampled with replacement to 10,000 touches in random order, one row per
-animal slot (row = uid - 1, NaN where there is no animal).
-`n_touches_data.mat` (`wt_n`, `sh_n`, `gt_n`) holds each animal's number of
-touches before resampling. The panel pools every animal of a group and weights
-each draw by n / 10,000, so each animal counts in proportion to its touches,
-as when the touches themselves are pooled.
+We corrected a session-loading bug that could omit a partially completed
+block. We also eliminated a concatenation bug that could cause the first
+recorded touch or row of touches in a session to be appended twice
+consecutively during the first loop iteration containing touch data.
 
-Derived coordinates: X = abs(0.5 - x_touches), the distance from the horizontal
-center of the screen, and Y = 1 - y_touches, the vertical touch position with
-the axis flipped.
+The recording software stored touches in blocks, but the tasks had no
+block structure. We counted each valid touch once, including touches in
+the final partial block and in sessions with a trial counter of one.
 
-Density: a 2-D histogram of (Y, X), each draw weighted by n / 10,000 for its
-animal, over 50 x 50 bins of width BIN_WIDTH = 0.02
-spanning [0, 1] x [0, 1], smoothed with a Gaussian kernel of
-sigma = max(0.5, SMOOTH_SIGMA / BIN_WIDTH) = 2.5 bins and support
-2 * ceil(2 * sigma) + 1 = 11 bins, using zero padding at the edges. The result
-is normalized to its own peak and reoriented for display, and the outermost
-ring of bins is dropped to remove the smoothing edge artefact, leaving 48 x 48
-bins.
+We updated the maps using the corrected coordinates. For each animal, we
+pooled tasks 1–3. We sampled 10,000 paired x and y positions
+with replacement at plot time. We used all valid positions, including
+those from short sessions. Each draw is weighted by n / 10,000, where n is
+the animal’s number of valid positions. This preserves each animal’s
+contribution to the group count.
 
-Display: each group uses its own white to mid-color to black colormap built by
-`_white_mid_black`, a per-channel linear RGB interpolation. The script
-overlays seven evenly spaced density contours, drawn darker at higher levels.
-To the right of each map sits a bar histogram of the weighted counts (in
-touches) summed along each displayed Y bin. All four spines are shown on both the map and its side
-histogram, so the heatmap keeps its frame. A single colorbar to the right of
-the figure shows the colormap of the last panel drawn (gene therapy).
+The files touches_type1_data.mat through touches_type3_data.mat store
+<group>_x, <group>_y and <group>_session for wt, sh and gt. Row uid - 1
+contains one animal's touches in session order. Masked positions and
+padding are NaN. The random seed is [20261129, 1, group, uid], where
+group is 0 for WT, 1 for SH and 2 for GT.
 
-The panel is descriptive; no statistical test is applied.
+We plotted X = |0.5 - x| and Y = 1 - y on a 50 × 50 grid of 0.02-wide
+bins. The vertical axis is multiplied by 10 for display. Gaussian
+smoothing uses a standard deviation of 2.5 bins and zero padding at
+the edges. We normalized each density to its own maximum, omitted the outer
+ring and drew seven contour levels. The side histogram shows weighted
+counts along the vertical axis. The maps are descriptive.
 """
 
 import os
@@ -65,19 +60,26 @@ MID_SH = np.array([230, 35, 45]) / 255.0
 MID_GT = np.array([60, 50, 222]) / 255.0
 
 
-def _load_group_xy(Sx, Sy, Sn, g):
-    """Every animal's resampled touches for group `g`, pooled, and the weight
-    n / 10,000 of each draw (n = the animal's touches before resampling)."""
-    n = np.asarray(Sn[f"{g}_n"], dtype=float).ravel()
-    rows = ~np.isnan(n)
-    x = np.asarray(Sx[f"{g}_x"], dtype=float)[rows]
-    y = np.asarray(Sy[f"{g}_y"], dtype=float)[rows]
-    if np.isnan(x).any() or np.isnan(y).any():
-        raise ValueError("an animal's resampled row has missing touches")
-    X = np.abs(0.5 - x).ravel()
-    Y = (1 - y).ravel()
-    W = np.repeat(n[rows] / x.shape[1], x.shape[1])
-    return X, Y, W
+TYPES = (1, 2, 3)
+SEED, N_DRAWS, PANEL = 20261129, 10000, 1   # resampling: seed [SEED, PANEL, group, uid]
+GROUPS = ("wt", "sh", "gt")
+
+
+def _load_group_xy(files, g):
+    """Every animal of group `g`: its touches over TYPES pooled in type order (x and y kept
+    paired, masked touches dropped), n of them, and N_DRAWS drawn with replacement; all
+    animals pooled, each draw weighted n / N_DRAWS. Returns X = |0.5 - x|, Y = 1 - y, W."""
+    X, Y, W = [], [], []
+    for row in range(np.asarray(getattr(files[0], f"{g}_x")).shape[0]):
+        x = np.concatenate([np.asarray(getattr(S, f"{g}_x"), dtype=float)[row] for S in files])
+        y = np.concatenate([np.asarray(getattr(S, f"{g}_y"), dtype=float)[row] for S in files])
+        keep = ~np.isnan(x) & ~np.isnan(y)
+        if not keep.any():
+            continue
+        x, y = x[keep], y[keep]
+        j = np.random.default_rng([SEED, PANEL, GROUPS.index(g), row + 1]).integers(0, x.size, N_DRAWS)
+        X.append(np.abs(0.5 - x[j])); Y.append(1 - y[j]); W.append(np.full(N_DRAWS, x.size / N_DRAWS))
+    return np.concatenate(X), np.concatenate(Y), np.concatenate(W)
 
 
 def _fspecial_gaussian(sz, sigma):
@@ -194,7 +196,8 @@ def _draw_panel(ax_main, ax_hist, Nraw, Nsm, title_str, centers, rel_levels,
     histColor = tuple(cmap_rgb[round(cmap_rgb.shape[0] / 2) - 1])
     ax_hist.barh(yCentersH[:collect.size] * Y_SCALE, collect,
                  height=BIN_WIDTH * Y_SCALE, color=histColor, edgecolor="none")
-    gt_axes(ax_hist, STY)
+    gt_axes(ax_hist, STY, matlab_ticks=False)
+    ax_hist.tick_params(axis="x", labelsize=STY.font.tick)
     ax_hist.spines["top"].set_visible(True)
     ax_hist.spines["right"].set_visible(True)
     for side in ("top", "right"):
@@ -211,12 +214,10 @@ def _draw_panel(ax_main, ax_hist, Nraw, Nsm, title_str, centers, rel_levels,
 def main(data_dir=DATA, out_dir=HERE):
     STY = gt_init()
 
-    Sx = load_struct(os.path.join(data_dir, "x_touches_data.mat"))
-    Sy = load_struct(os.path.join(data_dir, "y_touches_data.mat"))
-    Sn = load_struct(os.path.join(data_dir, "n_touches_data.mat"))
-    Xw, Yw, Ww = _load_group_xy(Sx, Sy, Sn, "wt")
-    Xs, Ys, Ws = _load_group_xy(Sx, Sy, Sn, "sh")
-    Xg, Yg, Wg = _load_group_xy(Sx, Sy, Sn, "gt")
+    files = [load_struct(os.path.join(data_dir, f"touches_type{t}_data.mat")) for t in TYPES]
+    Xw, Yw, Ww = _load_group_xy(files, "wt")
+    Xs, Ys, Ws = _load_group_xy(files, "sh")
+    Xg, Yg, Wg = _load_group_xy(files, "gt")
     print(f"wt n_touches={Ww.sum():.0f}  sh n_touches={Ws.sum():.0f}  gt n_touches={Wg.sum():.0f}")
 
     edges = np.arange(0, 1 + 1e-9, BIN_WIDTH)
@@ -236,9 +237,9 @@ def main(data_dir=DATA, out_dir=HERE):
 
     # ---- figure: three tiles plus a shared colorbar -----------------------
     fig = plt.figure(figsize=(9.6, 3.4), facecolor="w")
-    left, right_cbar = 0.045, 0.10
+    left, right_cbar = 0.060, 0.10
     bottom, top = 0.16, 0.84
-    inter_gap = 0.022
+    inter_gap = 0.068
     n_tiles = 3
     avail_w = 1 - left - right_cbar
     tile_w = (avail_w - (n_tiles - 1) * inter_gap) / n_tiles
@@ -253,7 +254,7 @@ def main(data_dir=DATA, out_dir=HERE):
     ax_main_last, cmap_last = None, None
     for i, (Nraw, Nsm, title_str, cmap_rgb) in enumerate(panels):
         tile_left = left + i * (tile_w + inter_gap)
-        gap = 0.02 * tile_w
+        gap = 0.085 * tile_w
         histW = 0.24 * tile_w
         mainW = tile_w - histW - gap
         ax_main = fig.add_axes([tile_left, bottom, mainW, tile_h])

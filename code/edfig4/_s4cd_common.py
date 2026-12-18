@@ -1,24 +1,22 @@
 """Shared data reduction for Extended Data Figure 4, panels c and d.
 
-Both panels are built from the same source file, `xy_control_data.mat`, so the
-reduction is performed once here, cached, and reused. This module is not a
-panel script and produces no figure; it builds the per-condition,
-per-behavior-color 2-D occupancy histograms the panels display.
+Use the Zenodo edfig4/2_spatial_distribution directory as data_dir and a
+separate writable directory for the checkpoints. position_per_sample.mat
+stores one recording per row. Read blocks of recordings and bin states
+1 to 80 in 100 by 100 histograms with y + 400 first and x + 400 second.
+The bin edges run from 1 to 801 in steps of 8.
 
-`xy_control_data.mat` is a 6.2 GB HDF5 (v7.3 `.mat`) file whose per-condition
-arrays (u, v, Dist and Bmat for conditions 1-3) reach 500000 x 475 float64.
-The file is therefore streamed in row-aligned blocks rather than loaded whole:
-its chunk layout spans a few hundred trials and all columns, so block reads
-along the row axis are inexpensive. Every sample with Dist > 0 and finite
-position is accumulated into a running 100 x 100 histogram, one per behavior
-color layer, for each condition (1 = WT, 2 = SH, 3 = GT).
+A valid spatial sample must have known animal identity, valid tracking and
+finite coordinates. The deposited file already excludes recordings
+misattributed to SH 117.
 
 Because the source file is large, the build is checkpointed: each call
 processes as much as fits in its time budget, writes its state to disk, and
 can be resumed. Once all three conditions are complete the per-condition
-checkpoints are merged into `_s4cd_density_cache.npz` and removed.
+checkpoints are merged into `_s4cd_density_identified.npz` and removed.
 
-No statistic is computed here; the output is a density image only.
+Use fresh checkpoints after changing eligibility. The current figures use
+the deposited histograms described in _state_density.py.
 """
 
 import os
@@ -29,7 +27,9 @@ import numpy as np
 # file is opened read-only throughout.
 os.environ.setdefault("HDF5_USE_FILE_LOCKING", "FALSE")
 
-CACHE_NAME = "_s4cd_density_cache.npz"
+CACHE_NAME = "_s4cd_density_identified.npz"
+SOURCE = "position_per_sample.mat"
+GROUP_KEY = {1: "WT", 2: "SHANK3", 3: "SHANK3_GT"}
 
 # ---- fixed 80-element behavioral-state relabeling permutation ----------
 LIST_5 = np.array([
@@ -72,21 +72,22 @@ for _ci, (_name, _lset, _rgb) in enumerate(COLOR_LAYERS):
 
 
 def _ckpt_path(cache_dir, group):
-    return os.path.join(cache_dir, f"_s4cd_ckpt_{group}.npz")
+    return os.path.join(cache_dir, f"_s4cd_identified_ckpt_{group}.npz")
 
 
 def process_condition_checkpointed(data_dir, cache_dir, cond_idx, group,
-                                    block_size=2000, time_budget=35.0, log=print,
+                                    block_size=64, time_budget=35.0, log=print,
                                     block_stride=1):
     """Stream one condition, accumulating a 100 x 100 histogram per color layer.
 
     cond_idx: 1 = WT, 2 = SH, 3 = GT. `group` names the checkpoint file.
-    block_size: rows read per block. time_budget: seconds of work per call;
+    block_size: rows (recordings) read per block; 64 matches the file's chunks.
+    time_budget: seconds of work per call;
     when it is exhausted the function writes the accumulated state to disk
     and returns done=False so the caller can resume.
 
     block_stride: process one row block in every `block_stride`, a systematic
-    subsample along the trial axis. The default of 1 processes every row.
+    subsample along the recording axis. The default of 1 processes every row.
 
     Returns (done, n_valid_total, n_rows).
     """
@@ -95,24 +96,32 @@ def process_condition_checkpointed(data_dir, cache_dir, cond_idx, group,
 
     ck_path = _ckpt_path(cache_dir, group)
     if os.path.exists(ck_path):
-        d = np.load(ck_path)
-        start_row = int(d["start_row"])
-        hists = {name: d[name] for name in _NAMES}
-        n_valid_total = int(d["n_valid_total"])
-        if bool(d["done"]):
-            return True, n_valid_total, int(d["n_rows"])
+        with np.load(ck_path) as d:           # closed at once: the checkpoint is rewritten below
+            start_row = int(d["start_row"])
+            hists = {name: np.array(d[name]) for name in _NAMES}
+            n_valid_total = int(d["n_valid_total"])
+            done, n_rows_done = bool(d["done"]), int(d["n_rows"])
+        if done:
+            return True, n_valid_total, n_rows_done
     else:
         start_row = 0
         hists = {name: np.zeros((len(EDGES) - 1, len(EDGES) - 1)) for name in _NAMES}
         n_valid_total = 0
 
     t0 = time.time()
-    with h5py.File(os.path.join(data_dir, "xy_control_data.mat"), "r") as f:
-        u = f[f"u_condition_{cond_idx}"]
-        v = f[f"v_condition_{cond_idx}"]
-        d_ = f[f"Dist_condition_{cond_idx}"]
-        b = f[f"Bmat_condition_{cond_idx}"]
-        n_rows = u.shape[0]
+    key = GROUP_KEY[cond_idx]
+    with h5py.File(os.path.join(data_dir, SOURCE), "r") as f:
+        x = f[f"x_{key}"]
+        y = f[f"y_{key}"]
+        st = f[f"state_{key}"]
+        va = f[f"valid_{key}"]
+        n_rows = x.shape[0]
+        ids = np.asarray(f[f"ID_{key}"], dtype=float).ravel()
+        if ids.size != n_rows or not x.shape == y.shape == st.shape == va.shape:
+            raise ValueError(f"Inconsistent recording dimensions for {key}")
+        eligible = np.isfinite(ids)
+        if key == "SHANK3":
+            eligible &= ids != 117
 
         stride_span = block_size * block_stride
         s = start_row
@@ -120,16 +129,16 @@ def process_condition_checkpointed(data_dir, cache_dir, cond_idx, group,
             if time.time() - t0 > time_budget:
                 break
             e = min(s + block_size, n_rows)
-            u_blk = np.asarray(u[s:e, :])
-            v_blk = np.asarray(v[s:e, :])
-            d_blk = np.asarray(d_[s:e, :])
-            b_blk = np.asarray(b[s:e, :])
+            x_blk = np.asarray(x[s:e, :])
+            y_blk = np.asarray(y[s:e, :])
+            s_blk = np.asarray(st[s:e, :]).astype(float)
+            v_blk = np.asarray(va[s:e, :])
 
-            mask = (d_blk > 0) & np.isfinite(u_blk) & np.isfinite(v_blk)
+            mask = eligible[s:e, None] & (v_blk == 1) & np.isfinite(x_blk) & np.isfinite(y_blk)
             if mask.any():
-                uf = u_blk[mask]
-                vf = v_blk[mask]
-                bf = b_blk[mask]
+                uf = x_blk[mask]
+                vf = y_blk[mask]
+                bf = s_blk[mask]
                 good_lab = np.isfinite(bf) & (bf >= 1) & (bf <= 80)
                 uf, vf, bf = uf[good_lab], vf[good_lab], bf[good_lab]
                 n_valid_total += uf.size
@@ -139,13 +148,13 @@ def process_condition_checkpointed(data_dir, cache_dir, cond_idx, group,
                         sel = ci == idx
                         if not sel.any():
                             continue
-                        # Histogram axes are (v + 400, u + 400): the v-derived
-                        # coordinate occupies the first histogram axis.
+                        # Histogram axes are (y + 400, x + 400): y occupies the
+                        # first histogram axis.
                         x_in = vf[sel] + 400.0
                         y_in = uf[sel] + 400.0
                         hh, _, _ = np.histogram2d(x_in, y_in, bins=[EDGES, EDGES])
                         hists[name] += hh
-            s += stride_span
+            s = min(s + stride_span, n_rows)
 
         done = s >= n_rows
         save_kw = dict(hists)
@@ -156,7 +165,7 @@ def process_condition_checkpointed(data_dir, cache_dir, cond_idx, group,
         return done, n_valid_total, n_rows
 
 
-def build_cache_step(data_dir, cache_dir=None, time_budget=35.0, block_size=2000, log=print,
+def build_cache_step(data_dir, cache_dir=None, time_budget=35.0, block_size=64, log=print,
                       block_stride=1):
     """Advance the checkpointed build by up to `time_budget` seconds of work,
     across whichever conditions are not yet finished.
@@ -190,9 +199,9 @@ def build_cache_step(data_dir, cache_dir=None, time_budget=35.0, block_size=2000
     if all_done:
         out = {}
         for cond_idx, group in conditions:
-            d = np.load(_ckpt_path(cache_dir, group))
-            for name in _NAMES:
-                out[f"{group}_{name}"] = d[name]
+            with np.load(_ckpt_path(cache_dir, group)) as d:
+                for name in _NAMES:
+                    out[f"{group}_{name}"] = d[name]
         np.savez_compressed(cache_path, **out)
         log(f"  ALL DONE -- saved final cache -> {cache_path}")
         for cond_idx, group in conditions:
@@ -206,10 +215,12 @@ def load_or_build_cache(data_dir, cache_dir=None, log=print):
         cache_dir = os.path.dirname(os.path.abspath(__file__))
     cache_path = os.path.join(cache_dir, CACHE_NAME)
     if not os.path.exists(cache_path):
-        raise FileNotFoundError(
-            f"density histogram cache not found: {cache_path}")
+        os.makedirs(cache_dir, exist_ok=True)
+        while not build_cache_step(data_dir, cache_dir, log=log):
+            pass
     log(f"  using cached density histograms: {cache_path}")
-    return dict(np.load(cache_path))
+    with np.load(cache_path) as cache:
+        return dict(cache)
 
 
 def smoothed_alpha(hist_coarse, zoom=8):

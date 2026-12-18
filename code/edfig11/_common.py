@@ -20,7 +20,7 @@ from scipy import stats as _stats
 
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # .../python
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from gtstyle import gt_style, gt_pstar, gt_compare3, gt_cohenD  # noqa: E402
 
 STY = gt_style()
@@ -38,8 +38,8 @@ GROUP_COLORS = {
 
 def sig_stars(p, ns_label=None):
     """Significance label for a p-value. Alias for gt_pstar: '*' below 0.05,
-    '**' below 0.01, '***' below 0.001, the literal '0.05' in the borderline
-    band [0.050, 0.060), and 'n/s' otherwise.
+    '**' below 0.01, '***' below 0.001, two significant digits for
+    values in [0.050, 0.060), and 'n/s' otherwise.
 
     ns_label is accepted and ignored; the non-significant label is 'n/s'.
     """

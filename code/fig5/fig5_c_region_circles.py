@@ -4,23 +4,25 @@ fig5_c_region_circles.py
 Figure 5, panel c: circular connectome plots of pairwise ROI-to-ROI
 functional-connectivity differences (SH vs WT, GT vs WT, SH vs GT).
 
+The circular maps in Fig. 5c are for exploratory visualization only and
+are not quantitative plots. Figures 5d-g report the quantitative regional
+comparisons.
+
 Data. fmri_g1.mat, fmri_g2.mat and fmri_g3.mat, each holding corr_mat1 (WT,
 n = 13), corr_mat2 (SH, n = 6) and corr_mat3 (GT, n = 7) as 74 x 74
 ROI-to-ROI correlation matrices. The three files hold three repeated
 within-animal measurements. The script averages them per animal and ROI pair
 before any group comparison.
 
-Statistics. Per ROI pair, a two-sample equal-variance (Student) t-test,
-two-sided. By default an edge is drawn where its own uncorrected p is below
-P_THRESH; with --sig fdr, Benjamini-Hochberg FDR at level q is applied
-instead across the 2701 unique edges of each contrast. No correction is
-applied across the three contrasts.
+Edge selection. For each ROI pair we use a two-sided, equal-variance
+Student t-test. The raw p-value serves only as a display criterion.
+By default, the plot shows edges with p below P_THRESH (0.02).
 
 Display. Each drawn edge is colored and weighted by the difference in group
 means for that same contrast, scaled by MD_SCALE, on a diverging
 purple-gray-green colormap built by piecewise-linear interpolation over
-control points at 0, 0.1, 0.45, 0.55, 0.9 and 1. Significance mask and edge
-weight are always taken from the contrast being drawn.
+control points at 0, 0.1, 0.45, 0.55, 0.9 and 1. Both the display mask and the
+edge weights come from the contrast being drawn.
 
 Nodes sit on a unit circle, one per ROI, starting at (0, -1) and running
 clockwise; each ROI pair is drawn once, from the lower triangle. Each edge
@@ -47,7 +49,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "..", "data", "fig5", "fig5_c_region_circles")
 
 N_ROI = 74
-P_THRESH = 0.02   # default uncorrected per-edge p cutoff
+P_THRESH = 0.02   # default per-edge display cutoff
 N_BUCKET = 50   # half the color-bucket count; 2*N_BUCKET buckets in total
 # Edge widths and node areas are set in points and are scaled here to the
 # printed panel size.
@@ -121,8 +123,10 @@ def _custom_cmap(n=100):
 
 
 def _plot_circle_graph(ax, r, labels, STY, cmap):
-    """Draw one contrast as a circular connectome. r is the (74, 74) matrix of
-    masked edge weights.
+    """Draw one circular map for exploratory visualization only.
+
+    This plot is not a quantitative analysis. The (74, 74) matrix r holds
+    the edge weights after applying the display mask.
 
     The diagonal is a self-comparison: every animal's self-correlation is
     exactly 1, both groups have zero variance and the edge weight is
@@ -163,7 +167,7 @@ def _plot_circle_graph(ax, r, labels, STY, cmap):
     seg_colors = []
     seg_widths = []
     for k in order:
-        if rvals[k] == 0:               # non-significant edges are masked to 0 and not drawn
+        if rvals[k] == 0:               # skip edges outside the display mask
             continue
         i, j = tf_row[k], tf_col[k]
         bx = w_start * x[j] + w_end * x[i]
@@ -195,30 +199,8 @@ def _plot_circle_graph(ax, r, labels, STY, cmap):
     ax.axis("off")
 
 
-def _bh_fdr_edges(pmat, q):
-    """Benjamini-Hochberg FDR over the unique ROI-to-ROI edges (lower triangle)
-    of a symmetric p-value matrix. Returns a symmetric boolean mask of the
-    edges that pass at level q; NaN edges never pass."""
-    iu = np.tril_indices(pmat.shape[0], -1)
-    p = pmat[iu]
-    ok = np.isfinite(p)
-    passed = np.zeros(p.shape, bool)
-    pv = p[ok]
-    m = pv.size
-    if m:
-        order = np.argsort(pv)
-        ranked = pv[order]
-        crit = q * (np.arange(1, m + 1) / m)
-        below = ranked <= crit
-        if below.any():
-            thr = ranked[np.max(np.flatnonzero(below))]   # largest rank that passes
-            passed[ok] = pv <= thr
-    h = np.zeros(pmat.shape, bool)
-    h[iu] = passed
-    return h | h.T                                          # symmetrize
-
-
-def main(data_dir=DATA, out_dir=HERE, sig="uncorrected", q=0.05, p_thresh=P_THRESH):
+def main(data_dir=DATA, out_dir=HERE, p_thresh=P_THRESH):
+    """Draw the exploratory circular maps in Fig. 5c for visualization only."""
     STY = gt_init()
 
     corr_wt, corr_sh, corr_gt = _load_avg_corr(data_dir)
@@ -230,8 +212,7 @@ def main(data_dir=DATA, out_dir=HERE, sig="uncorrected", q=0.05, p_thresh=P_THRE
         ("gt_vs_wt", corr_gt, corr_wt),
         ("sh_vs_gt", corr_sh, corr_gt),
     ]
-    lvl = f"BH-FDR q<{q}" if sig == "fdr" else f"uncorrected p<{p_thresh}"
-    print(f"schema balls: edge significance = {lvl}")
+    print(f"Fig. 5c display threshold: raw p < {p_thresh}")
 
     figs = []
     for name, gA, gB in contrasts:
@@ -239,18 +220,15 @@ def main(data_dir=DATA, out_dir=HERE, sig="uncorrected", q=0.05, p_thresh=P_THRE
         # Edge color and width scale with the difference in group means,
         # rescaled by MD_SCALE for the drawn line-width range.
         md = np.nanmean(gA, 0) - np.nanmean(gB, 0)   # first group minus second
-        if sig == "fdr":                       # BH-FDR per contrast over the 2701 edges
-            h = _bh_fdr_edges(p, q)
-        else:                                  # uncorrected per-edge threshold
-            h = np.nan_to_num(p, nan=1.0) < p_thresh
-        graph_to_plot = h * MD_SCALE * md      # masked, scaled mean difference
+        display_mask = np.nan_to_num(p, nan=1.0) < p_thresh
+        graph_to_plot = display_mask * MD_SCALE * md
 
         fig, ax = plt.subplots(figsize=(1.85, 2.05), facecolor="w")
         _plot_circle_graph(ax, graph_to_plot, all_names, STY, cmap)
         gt_figStyle(fig, STY)
         figs.append(fig)
-        n_sig = int(np.sum(np.triu(h, 1)))
-        print(f"{name}: n significant edges (upper triangle) = {n_sig} / {N_ROI*(N_ROI-1)//2}")
+        n_edges = int(np.sum(np.tril(display_mask, -1)))
+        print(f"{name}: {n_edges} of {N_ROI * (N_ROI - 1) // 2} edges pass the display cutoff")
 
     for i, fig in enumerate(figs, start=1):
         gt_saveFig(fig, f"fig5_c_region_circles_p{i}", out_dir)
@@ -260,12 +238,8 @@ def main(data_dir=DATA, out_dir=HERE, sig="uncorrected", q=0.05, p_thresh=P_THRE
 
 if __name__ == "__main__":
     import argparse
-    ap = argparse.ArgumentParser(description="Figure 5c schema balls")
-    ap.add_argument("--sig", choices=["fdr", "uncorrected"], default="uncorrected",
-                    help="edge significance: raw per-edge p threshold (default) or BH-FDR "
-                         "(note: FDR over 2701 edges leaves 0 significant on this data)")
-    ap.add_argument("--q", type=float, default=0.05, help="FDR level (default 0.05)")
+    ap = argparse.ArgumentParser(description="Figure 5c exploratory circular maps")
     ap.add_argument("--p-thresh", type=float, default=P_THRESH,
-                    help="raw p cutoff for --sig uncorrected (default 0.05)")
+                    help="raw per-edge p-value cutoff for display (default %(default)s)")
     a = ap.parse_args()
-    main(sig=a.sig, q=a.q, p_thresh=a.p_thresh)
+    main(p_thresh=a.p_thresh)

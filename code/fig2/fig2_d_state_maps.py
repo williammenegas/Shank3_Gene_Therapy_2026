@@ -126,7 +126,8 @@ def main(data_dir=DATA, out_dir=HERE):
     hlabel_r = LIST_5[raw - 1]          # labels are not trimmed
 
     print(f"tracks rows (post-trim)={tracks.shape[0]}, hlabel rows={hlabel_r.size} "
-          f"(MATLAB indexes only the first {min(tracks.shape[0], hlabel_r.size)})")
+          f"Using the first {min(tracks.shape[0], hlabel_r.size)} frames "
+          "shared by the tracking and behavioral label arrays.")
 
     figs = []
 

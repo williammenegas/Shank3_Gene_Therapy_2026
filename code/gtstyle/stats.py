@@ -3,8 +3,7 @@ gtstyle.stats -- statistical routines shared by the figure panel scripts.
 
 The distribution functions (regularised incomplete beta, Student t CDF, F
 CDF) and the group-comparison routines are implemented directly rather than
-delegating to scipy; each docstring names the scipy equivalent, and
-tests/test_stats.py checks that the two agree.
+delegating to scipy. Each docstring names the scipy equivalent.
 
 Dispersion is always the sample statistic (normalized by N-1), so every call
 to np.var and np.std below passes ddof=1.
@@ -269,12 +268,11 @@ PSTAR_T1 = 0.05      # *
 PSTAR_T2 = 0.01      # **
 PSTAR_T3 = 0.001     # ***
 
-# Borderline band: a p-value in [0.050, 0.060) is labeled with the literal
-# string '0.05' rather than 'n/s'. Only values above PSTAR_T1 are relabeled;
-# a value that earns an asterisk is never downgraded.
+# Show nonsignificant p- and q-values in [0.050, 0.060) to two
+# significant digits. Significance thresholds use the unrounded value.
 PSTAR_BORDER_LO = 0.050
 PSTAR_BORDER_HI = 0.060
-PSTAR_BORDER_LABEL = "0.05"
+PSTAR_BORDER_STEP = "0.001"
 
 NS_LABEL = "n/s"     # comparison performed, not significant
 NA_LABEL = "-"       # comparison not performed or undefined
@@ -283,8 +281,8 @@ NA_LABEL = "-"       # comparison not performed or undefined
 def gt_pstar(p):
     """Significance label for a p-value.
 
-    '***' p<0.001, '**' p<0.01, '*' p<0.05; '0.05' in the borderline band
-    [0.050, 0.060); 'n/s' otherwise; '-' if p is None or NaN.
+    '***' p<0.001, '**' p<0.01, '*' p<0.05; two significant digits
+    for 0.050 <= p < 0.060, 'n/s' otherwise, '-' if p is None or NaN.
 
     Every panel routes its labels through this function, including
     FDR-corrected q-values (see gt_stars).
@@ -301,7 +299,8 @@ def gt_pstar(p):
     if p < PSTAR_T1:
         return "*"
     if PSTAR_BORDER_LO <= p < PSTAR_BORDER_HI:
-        return PSTAR_BORDER_LABEL
+        from decimal import Decimal, ROUND_HALF_UP
+        return str(Decimal(str(p)).quantize(Decimal(PSTAR_BORDER_STEP), rounding=ROUND_HALF_UP))
     return NS_LABEL
 
 
@@ -523,10 +522,10 @@ def gt_compare3_np(G, correction="none"):
     for continuity with the parametric panels; the tests themselves are
     rank-based. NaNs are dropped per group.
 
-    correction: 'holm' (Holm step-down across the three pairs), 'none'
-    (the Kruskal-Wallis omnibus gates the
-    pairwise tests, mirroring how the ANOVA gates the parametric pairwise
-    tests) or 'bh' (Benjamini-Hochberg across the three pairs).
+    Figures 5b and 5d use 'holm' to adjust the three pairwise p-values
+    within each comparison. The plots show pairwise results only when
+    the Kruskal-Wallis omnibus test passes. The default 'none' returns
+    the raw pairwise p-values.
 
     Returns the same dict shape as gt_compare3, so gt_boxsig can consume
     either: p_anova is the Kruskal-Wallis p, F is the H statistic, q is the

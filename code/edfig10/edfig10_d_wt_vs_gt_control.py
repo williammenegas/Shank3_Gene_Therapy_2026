@@ -1,5 +1,4 @@
-"""
-edfig10_d_wt_vs_gt_control.py -- Extended Data Fig. 10, panel d.
+"""edfig10_d_wt_vs_gt_control.py -- Extended Data Fig. 10, panel d.
 
 Separability of the treated group from wild type across the 16 endpoints of
 the four domains (behavior, social, cognition, fMRI). Companion to
@@ -11,37 +10,63 @@ WHAT IS PLOTTED. Four sub-panels:
      a band of one standard error either side.
   b  forest of Hedges' g for GT minus WT, one row per endpoint, with a
      q-value strip alongside.
-  c  S-curve of a link score retrained on WT against GT rather than on WT
-     against SH, showing each animal at its cross-validated eta.
-  d  cross-validated AUROC by contrast: the median over cross-validation
-     repeats with an interquartile whisker, over a shuffled-label null band.
+  c  S-curve for the WT versus GT classifier. Each animal's out-of-fold
+     link score comes from one seeded five-fold cross-validation assignment.
+  d  cross-validated AUROC by contrast: the median over 200 repetitions of
+     five-fold cross-validation with an interquartile whisker, over a shaded
+     shuffled-label reference band (see SHUFFLED-LABEL REFERENCE below).
      Three contrasts are shown: WT against SH using all SH animals, WT
      against SH with SH downsampled to the size of the treated group, and WT
-     against GT. The downsampled contrast is a power reference, showing what
-     the analysis returns for a difference of known size at the treated
-     group's sample size.
+     against GT. The downsampled contrast is a control showing that the
+     classifier can detect the observed WT-SH difference when the SH group
+     is reduced to the size of the GT group.
 
-UNIT OF ANALYSIS. Sub-panels a to c plot one point per animal. Sub-panel d
-plots one point per contrast, because an AUROC is a property of the cohort
-rather than of an animal.
+We recalculated classifier scores and AUROCs for both conditions after
+updating the four cognitive endpoints. The shared input files are
+marm_{beh,soc,cog,fmri}_all.mat. The command-line argument selects test
+(t, the default) or control (c). Control filenames have a _control suffix.
 
-DATA. marm_{beh,soc,cog,fmri}_all.mat, the per-domain endpoint files shared
-by the Figure 6 panel family. The script takes the condition from the first
-command line argument, 't' for test (the default) or 'c' for control; the
-control output filenames carry a _control suffix.
+The classifiers use ridge logistic regression with penalty 5 and account
+for the endpoints available for each animal. Animals need measurements
+in at least two domains. The WT-versus-GT classifier is trained directly
+on those two groups.
 
-STATISTICS. The link score is the linear predictor of an L2-penalized
-logistic regression (penalty 5) on pooled column z-scores, with
-availability weighting for animals not measured on every endpoint and the
-Figure 6 filter requiring at least two observed domains. Only the training
-contrast differs between sub-panels. Effect sizes in sub-panel b are Hedges'
-g with a marginal 95% confidence interval; their p-values are two-sided
-permutation tests over 20000 permutations, adjusted by Benjamini-Hochberg
-across the 16 endpoints. Each AUROC is summarized over 200 cross-validation
-repeats, and each null band over 2000 label permutations.
+To prevent data leakage from dyad-level measurements, we assigned both
+members of each WT social-test pair to the same cross-validation fold
+whenever both animals were included. Within each
+fold, we estimated each feature's mean and standard deviation using only
+the training animals. We used those values to standardize the held-out
+animals.
 
-OUTPUT. The script prints the AUROC medians, interquartile ranges and null
-bounds, and writes them to edfig10_d_wt_vs_gt_control_stats.csv.
+The forest plot shows Hedges' g with marginal 95% confidence intervals.
+We ran 20,000 two-sided permutations per endpoint and applied the
+Benjamini-Hochberg correction across all 16 endpoints.
+
+SHUFFLED-LABEL REFERENCE. In sub-panel d the observed classifier performance
+is summarized as the median and interquartile range of the AUROC across 200
+repetitions of five-fold cross-validation, whereas the shuffled-label
+reference distribution is generated from 2,000 independent label
+permutations, each evaluated using a single five-fold cross-validation run.
+The shaded regions are the 5th to 95th percentiles of these shuffled-label
+distributions, one per contrast, and are provided as descriptive references.
+WT partners are kept together in one fold during cross-validation, while the
+group labels are shuffled at the level of individual animals. Because the
+observed and shuffled statistics involve different numbers of
+cross-validation repetitions, the shuffled-label comparison should not be
+interpreted as a formal permutation test of the median AUROC. Every fold
+assignment is seeded, so the values are reproducible. The endpoint-level
+permutation tests and FDR correction of sub-panel b are separate from this.
+
+DISPLAY LIMITS. The radar of sub-panel a spans standardized values from -2.4
+to +1.5 (local_radar in _f6common.py); a value outside that range is drawn at
+the nearest boundary. In the test condition (the default) the lower edge of
+the SH standard-error band on behavioral endpoint 4 (cagemate correlation)
+reaches about -2.439 and is drawn at -2.4. Only the lower edge of the shaded
+band is affected; the group means lie within the displayed range.
+
+OUTPUT. The script prints the AUROC medians and interquartile ranges and the
+5th and 95th percentiles of each shuffled-label reference, and writes them to
+edfig10_d_wt_vs_gt_control_stats.csv.
 
 Run:  python edfig10_d_wt_vs_gt_control.py [t|c]
 """
@@ -60,7 +85,7 @@ from gtstyle import *                                                # noqa
 import _f6common as F                                                # noqa
 from _f6common import (DOMS, local_build, local_radar, local_forest,  # noqa
                        local_sigstrip, compute_perm_p, local_scurve,
-                       local_zcols, local_nan0, local_ridge, local_kfold,
+                       local_zfit, local_nan0, local_ridge, local_kfold,
                        local_etaavail, local_auroc, local_etalim)
 from _classifier_check import load_matrix, cv_auroc            # noqa
 
@@ -81,30 +106,30 @@ CGTWT = STY.clr.gtwt
 
 
 # ---------------------------------------------------------------------------
-def eta_wt_vs_gt(X, grp, seed=0):
+def eta_wt_vs_gt(X, grp, unit, seed=0):
     """Refit the combined link score with GT rather than SH as the training
     contrast, and return the out-of-fold eta per animal.
 
-    Every animal is scored by a model fit without it: an in-sample eta from a
-    model fit on the same animals is separated by construction. The folds are
-    seeded here so that the drawn panel is reproducible; the AUROC in its
-    title is the median over repeats computed for sub-panel d, not this
-    single draw.
+    The curve uses one seeded split. WT partners stay in the same fold.
+    Each held-out animal is scored with the model and standardization
+    fitted on that fold's training animals. Sub-panel d summarizes the
+    AUROC over 200 repeats.
 
     Returns ({'wt': ..., 'sh': empty, 'gt': ...}, auroc) for this draw.
     """
     iWT, iGT = grp == 1, grp == 3
-    Z = local_zcols(X)
     O = ~np.isnan(X)
     tr = (iWT | iGT) & O.any(axis=1)
     ytr = iWT[tr].astype(float)
-    Ztr, Otr = Z[tr], O[tr]
+    Xtr, Otr = X[tr], O[tr]
 
     np.random.seed(seed)
-    fold = local_kfold(ytr, 5)
+    fold = local_kfold(ytr, 5, unit[tr])
     oof = np.full(ytr.shape, np.nan)
     for ff in range(1, 6):
         trm, te = fold != ff, fold == ff
+        m, s = local_zfit(Xtr[trm])
+        Ztr = (Xtr - m) / s
         wf, bf = local_ridge(local_nan0(Ztr[trm]), ytr[trm], 5.0)
         oof[te] = local_etaavail(wf, bf, Ztr[te], Otr[te])
 
@@ -114,7 +139,7 @@ def eta_wt_vs_gt(X, grp, seed=0):
             local_auroc(ytr, oof))
 
 
-def auroc_repeats(X, grp):
+def auroc_repeats(X, grp, unit):
     """Compute the AUROC distributions summarized in sub-panel d.
 
     Returns a dict of arrays: 'shwt' and 'gtwt' over NREP cross-validation
@@ -129,24 +154,24 @@ def auroc_repeats(X, grp):
     out = {}
 
     m = iWT | iSH
-    out["shwt"] = np.array([_rep(X[m], iWT[m].astype(float), s)
+    out["shwt"] = np.array([_rep(X[m], iWT[m].astype(float), unit[m], s)
                             for s in range(NREP)])
     m = iWT | iGT
-    Xg, yg = X[m], iWT[m].astype(float)
-    out["gtwt"] = np.array([_rep(Xg, yg, s) for s in range(NREP)])
+    Xg, yg, ug = X[m], iWT[m].astype(float), unit[m]
+    out["gtwt"] = np.array([_rep(Xg, yg, ug, s) for s in range(NREP)])
 
     vals = []
     for r in range(NREP):
         rng = np.random.RandomState(1000 + r)
         sel = np.concatenate([idxWT, rng.choice(idxSH, nGT, replace=False)])
         y = np.concatenate([np.ones(idxWT.size), np.zeros(nGT)])
-        vals.append(_rep(X[sel], y, 1000 + r))
+        vals.append(_rep(X[sel], y, unit[sel], 1000 + r))
     out["shwt_down"] = np.array(vals)
 
     vals = []
     for r in range(NPERM_AU):
         rng = np.random.RandomState(50000 + r)
-        vals.append(_rep(Xg, yg[rng.permutation(yg.size)], 50000 + r))
+        vals.append(_rep(Xg, yg[rng.permutation(yg.size)], ug, 50000 + r))
     out["null"] = np.array(vals)
 
     # One null per contrast. The width of a permutation null depends on the
@@ -154,25 +179,25 @@ def auroc_repeats(X, grp):
     # WT-versus-SH contrasts, which have different designs. Each observed
     # point is therefore read against a null built from its own design.
     m = iWT | iSH
-    Xs, ys = X[m], iWT[m].astype(float)
+    Xs, ys, us = X[m], iWT[m].astype(float), unit[m]
     out["null_shwt"] = np.array(
         [_rep(Xs, ys[np.random.RandomState(60000 + r).permutation(ys.size)],
-              60000 + r) for r in range(NPERM_AU)])
+              us, 60000 + r) for r in range(NPERM_AU)])
     vals = []
     for r in range(NPERM_AU):
         rng = np.random.RandomState(64000 + r)
         sel = np.concatenate([idxWT, rng.choice(idxSH, nGT, replace=False)])
         y = np.concatenate([np.ones(idxWT.size), np.zeros(nGT)])
-        vals.append(_rep(X[sel], y[rng.permutation(y.size)], 64000 + r))
+        vals.append(_rep(X[sel], y[rng.permutation(y.size)], unit[sel], 64000 + r))
     out["null_shwt_down"] = np.array(vals)
     out["null_gtwt"] = out["null"]
     return out
 
 
-def _rep(X, y, seed):
+def _rep(X, y, unit, seed):
     """One cross-validated AUROC at a given seed for the fold assignment."""
     np.random.seed(seed)
-    return cv_auroc(X, y)
+    return cv_auroc(X, y, unit)
 
 
 def panel_auroc(ax, A, nGT, STY):
@@ -214,7 +239,7 @@ def panel_auroc(ax, A, nGT, STY):
                 lw=1.2, zorder=3, solid_capstyle="round")
         ax.plot(i + 1, med, "o", color=cols[i], ms=5.2,
                 markeredgecolor="w", markeredgewidth=0.5, zorder=4)
-        dy = -0.085 if med < 0.6 else 0.05      # keep the label clear of the band
+        dy = -0.085 if med < 0.6 or med > 0.9 else 0.05  # clear the null band and its label
         ax.text(i + 1, med + dy, f"{med:.2f}", ha="center",
                 fontname=STY.font.name, fontsize=STY.fs_ticksm,
                 color=cols[i], zorder=5)
@@ -238,10 +263,10 @@ def panel_auroc(ax, A, nGT, STY):
 # ---------------------------------------------------------------------------
 def main():
     S_t = local_build(DATA, DOMS, COND)
-    X, grp = load_matrix(cond=COND)
+    X, grp, unit = load_matrix(cond=COND)
     nGT = int(np.sum(grp == 3))
-    eg_gt, au_gt = eta_wt_vs_gt(X, grp)
-    A = auroc_repeats(X, grp)
+    eg_gt, au_gt = eta_wt_vs_gt(X, grp, unit)
+    A = auroc_repeats(X, grp, unit)
 
     fig = plt.figure(figsize=(13.0, 3.6), facecolor="w")
 
@@ -262,17 +287,16 @@ def main():
     local_sigstrip(axS, S_t, "gtwt", q, CMEAN, CGTWT, STY)
 
     # c: S-curve of the WT-versus-GT-trained link score, at out-of-fold eta
-    au_med = np.median(A["gtwt"][~np.isnan(A["gtwt"])])
     axC = fig.add_axes([0.545, 0.20, 0.165, 0.66])
-    local_scurve(axC, eg_gt,
-                 f"Retrained WT vs GT (AUROC={au_med:.2f})", True, CMEAN, STY)
+    local_scurve(axC, eg_gt, "", True, CMEAN, STY)
 
     # d: AUROC by contrast
     axD = fig.add_axes([0.795, 0.20, 0.175, 0.66])
     panel_auroc(axD, A, nGT, STY)
 
     gt_figStyle(fig, STY)
-    gt_saveFig(fig, "edfig10_d_wt_vs_gt_control" + SUF, OUT)
+    gt_saveFig(fig, "edfig10_d_wt_vs_gt_control" + SUF, OUT,
+               eps_from_pdf=True)
 
     # console summary and CSV
     print("\n=== WT vs GT separability ===")
@@ -303,7 +327,7 @@ def main():
     nl = A["null"][~np.isnan(A["null"])]
     pv = (np.sum(nl >= obs) + 1) / (nl.size + 1)
     print(f"  empirical p (WT vs GT vs shuffled null) = {pv:.4f}")
-    print(f"  single-fit retrained AUROC shown in panel c = {au_gt:.3f}")
+    print(f"  AUROC for the single fold assignment used in sub-panel c = {au_gt:.3f}")
 
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "edfig10_d_wt_vs_gt_control_stats" + SUF + ".csv"),

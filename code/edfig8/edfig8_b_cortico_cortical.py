@@ -22,6 +22,10 @@ load order:
                      jittered individual points and a mean marker, three
                      boxes (WT, SH, GT) per subplot.
 
+The upper limit of 0.6 clips two connectivity differences in the
+somatosensory box plot, one WT and one SH. Both full values are included in
+the calculations.
+
 STATISTICS. Within group, a two-sided paired t-test of r1 against r2, one per
 group, Holm-Bonferroni corrected down each group's column of six regions and
 labeled above each dumbbell. Across groups, the within-animal

@@ -14,14 +14,7 @@ GROUPS:
 DATA. EEG_data.csv, one column per group, holding the P7 spike-wave-discharge
 rate of each animal, as events per hour.
 
-WHAT IS PLOTTED. Five figures:
-  edfig12_bcd_swd_rates_all_groups
-                        all six groups, group mean with a standard-error
-                        whisker and the individual animals as a beeswarm,
-                        homozygous and heterozygous blocks separated.
-  edfig12_bcd_swd_rates_no_SCN2A
-                        the same excluding the positive control, on a y range
-                        that resolves the remaining groups.
+WHAT IS PLOTTED. Four figures.
   edfig12_bcd_swd_rates_homozygous
                         wild type, Shank3-null with GFP and Shank3-null with
                         gene therapy, in the pinned three-group bar geometry.
@@ -50,11 +43,9 @@ tests are rank-based throughout.
   comparison, drawing pairwise brackets only when the omnibus reaches
   p < 0.05; the validation panel applies a single Mann-Whitney U.
 
-DISPLAY. This panel family uses its own six-color palette rather than the
-three-group WT/SH/GT palette, so the script draws the multi-group figures
-with local helpers. Point jitter is the deterministic center-out beeswarm
-from gtstyle; it encodes local density only, and no plotted value or
-statistic depends on it.
+DISPLAY. The homozygous and heterozygous panels share the standard
+three-group style. The validation panel compares WT and SCN2A.
+Deterministic point jitter shows local density without changing the data.
 """
 
 import os
@@ -66,9 +57,9 @@ import matplotlib.pyplot as plt
 from scipy import stats as sstats
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))          # .../python
-sys.path.insert(0, os.path.dirname(HERE))                            # .../new_data_panels
-from gtstyle import (gt_init, gt_beeswarm, gt_style, gt_saveFig, central_output_dir,  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
+sys.path.insert(0, os.path.dirname(HERE))
+from gtstyle import (gt_init, gt_beeswarm, gt_style, gt_saveFig,  # noqa: E402
                      gt_barpanel_figure, gt_bar3, gt_compare3_np, gt_drawSig,
                      gt_pstar, gt_axes, gt_color_xticklabels, gt_figStyle)
 from _common import holm_correct, sig_stars  # noqa: E402
@@ -124,23 +115,6 @@ GROUP_KEYS = ["WT_GFP", "Shank3_HOM_GFP", "Shank3_HOM_GT", "SCN2A",
 GROUP_LABELS = ["WT+GFP", "Shank3$^{-/-}$+GFP", "Shank3$^{-/-}$+GT",
                 "SCN2A", "Shank3$^{+/-}$+GFP", "Shank3$^{+/-}$+GT"]
 
-COLORS = np.array([
-    [0.00, 0.00, 0.00],
-    [0.80, 0.00, 0.00],
-    [0.20, 0.20, 0.80],
-    [0.60, 0.40, 0.00],
-    [0.80, 0.40, 0.40],
-    [0.40, 0.40, 0.80],
-])
-DOT_COLORS = np.array([
-    [0.72, 0.72, 0.72],
-    [1.00, 0.65, 0.65],
-    [0.68, 0.68, 0.92],
-    [0.85, 0.75, 0.50],
-    [0.90, 0.75, 0.75],
-    [0.75, 0.75, 0.90],
-])
-
 # The seven planned pairwise comparisons, as index pairs into GROUP_KEYS.
 COMPARISONS = [
     (0, 1, "WT vs Shank3-/- GFP     (disease effect, hom)"),
@@ -151,43 +125,6 @@ COMPARISONS = [
     (0, 5, "WT vs Shank3+/- GT      (WT vs treated, het)"),
     (0, 3, "WT vs SCN2A             (positive control)"),
 ]
-
-
-def _plot_groups(ax, data, x_positions, colors, dot_colors, labels, ttl, ylab, ylims):
-    """Draw the multi-group figure: per group, the individual animals as a
-    beeswarm, a horizontal rule at the mean, and a standard-error whisker
-    with caps. Sample sizes are printed beneath each group."""
-    bar_hw, cap_hw = 0.35, 0.18
-    for gi, vals in enumerate(data):
-        if vals.size == 0:
-            continue
-        xc = x_positions[gi]
-        m = vals.mean()
-        sem = vals.std(ddof=1) / np.sqrt(vals.size)
-
-        offs = gt_beeswarm(vals, center=0.0, halfw=0.28)
-        ax.scatter(xc + offs, vals, s=STY.mk.pt, c=[dot_colors[gi]], edgecolors="none", zorder=2)
-        ax.plot([xc - bar_hw, xc + bar_hw], [m, m], "-", color=colors[gi], lw=2.5, zorder=3)
-        ax.plot([xc, xc], [m - sem, m + sem], "-", color=colors[gi], lw=1, zorder=3)
-        ax.plot([xc - cap_hw, xc + cap_hw], [m + sem, m + sem], "-", color=colors[gi], lw=1, zorder=3)
-        ax.plot([xc - cap_hw, xc + cap_hw], [m - sem, m - sem], "-", color=colors[gi], lw=1, zorder=3)
-
-    ax.set_xlim(min(x_positions) - 0.7, max(x_positions) + 0.7)
-    ax.set_ylim(*ylims)
-    ax.set_xticks(x_positions)
-    ax.set_xticklabels(labels, rotation=25, ha="right", fontsize=STY.font.tick)
-    # Uniform 7 pt tick and body text, matching the rest of the figure set.
-    ax.tick_params(direction="out", labelsize=STY.font.tick)
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    for s in ("left", "bottom"):
-        ax.spines[s].set_linewidth(STY.lw.axis)
-    ax.set_ylabel(ylab, fontsize=STY.font.lab)
-    ax.set_title(ttl, fontsize=STY.font.title, fontweight="bold")
-
-    for gi, vals in enumerate(data):
-        ax.text(x_positions[gi], ylims[0] - 0.04 * (ylims[1] - ylims[0]),
-                f"n={vals.size}", ha="center", fontsize=7, color=(0.6, 0.6, 0.6))
 
 
 def _eeg_validation_panel(wt, scn2a, out_dir, fname, ymax=45.0):
@@ -280,7 +217,7 @@ def plot_example_swds(data_dir=DATA, out_dir=HERE, channel="EEG EEG1A-B"):
     print("  saved edfig12_bcd_swd_rates_example_swds.pdf  (representative spike traces)")
 
 
-def main(data_dir=DATA, out_dir=HERE, show=False):
+def main(data_dir=DATA, out_dir=HERE):
     gt_init()
     csv_path = os.path.join(data_dir, "EEG_data.csv")
     T = pd.read_csv(csv_path)
@@ -294,41 +231,10 @@ def main(data_dir=DATA, out_dir=HERE, show=False):
               f"med={np.median(d):.3f}  SD={d.std(ddof=1):.3f}")
     print()
 
-    # Figure: all six groups.
-    fig1, ax1 = plt.subplots(figsize=(700 / 100, 420 / 100))
-    x_pos = [1, 2, 3, 4.5, 5.5, 6.5]
-    _plot_groups(ax1, data, x_pos, COLORS, DOT_COLORS, GROUP_LABELS,
-                 "EEG Spike Rate", "Events per hour", (0, 45))
-    ax1.axvline(3.75, color=(0.85, 0.85, 0.85), lw=STY.lw.hair, zorder=0)
-    ax1.text(2, 43, "Homozygous (-/-)", ha="center", fontsize=9, color=(0.5, 0.5, 0.5))
-    ax1.text(5.5, 43, "Heterozygous (+/-)", ha="center", fontsize=9, color=(0.5, 0.5, 0.5))
-    fig1.tight_layout()
-    gt_saveFig(fig1, "edfig12_bcd_swd_rates_all_groups", out_dir, also_eps=True, also_pdf=True)
-    fig1.savefig(os.path.join(central_output_dir(out_dir), "edfig12_bcd_swd_rates_all_groups.png"), dpi=300)
-
-    # Figure: the same groups without the positive control, on a y range that
-    # resolves the remainder.
-    idx_no_scn2a = [0, 1, 2, 4, 5]
-    data_zoom = [data[i] for i in idx_no_scn2a]
-    labels_zoom = [GROUP_LABELS[i] for i in idx_no_scn2a]
-    colors_zoom = COLORS[idx_no_scn2a]
-    dots_zoom = DOT_COLORS[idx_no_scn2a]
-    x_pos_zoom = [1, 2, 3, 4.5, 5.5]
-
-    fig2, ax2 = plt.subplots(figsize=(620 / 100, 420 / 100))
-    _plot_groups(ax2, data_zoom, x_pos_zoom, colors_zoom, dots_zoom, labels_zoom,
-                 "EEG Spike Rate (excl. SCN2A)", "Events per hour", (0, 2.5))
-    ax2.axvline(3.75, color=(0.85, 0.85, 0.85), lw=STY.lw.hair, zorder=0)
-    ax2.text(2, 2.35, "Homozygous (-/-)", ha="center", fontsize=9, color=(0.5, 0.5, 0.5))
-    ax2.text(5, 2.35, "Heterozygous (+/-)", ha="center", fontsize=9, color=(0.5, 0.5, 0.5))
-    fig2.tight_layout()
-    gt_saveFig(fig2, "edfig12_bcd_swd_rates_no_SCN2A", out_dir, also_eps=True, also_pdf=True)
-    fig2.savefig(os.path.join(central_output_dir(out_dir), "edfig12_bcd_swd_rates_no_SCN2A.png"), dpi=300)
-
     # Figures: the homozygous and heterozygous blocks in the pinned
     # three-group geometry, plus the assay-validation panel. The positive
     # control is not one of the three groups in either genotype panel; it
-    # appears in the validation panel and in the all-groups panel above.
+    # appears in the validation panel.
     G_hom = [data[0], data[1], data[2]]          # WT, Shank3-/- GFP, Shank3-/- GT
     G_het = [data[0], data[4], data[5]]          # WT, Shank3+/- GFP, Shank3+/- GT
     ymax = 40.0                                  # y maximum shared by all three panels
@@ -389,11 +295,6 @@ def main(data_dir=DATA, out_dir=HERE, show=False):
     print("\n" + "=" * 62)
     print(f"  Done. Figures saved to {out_dir}/")
     print("=" * 62)
-
-    if not show:
-        plt.close(fig1)
-        plt.close(fig2)
-    return fig1, fig2
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Shared plotting and statistics helpers for the endpoint panels.
+"""Shared table readers, plotting routines and statistics for ED Fig. 3.
 
 Collects the drawing primitives and statistical routines used by more than one
 panel script in this set: box and mean +/- SD group plots with significance
@@ -9,13 +9,16 @@ Colors come from GROUP_COLORS below (near-black WT, muted red SH, muted blue
 GT), a separate palette from gt_style's clr.wt/clr.sh/clr.gt.
 """
 
+from pathlib import Path
+
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 from scipy import stats as _stats
 
 import os
 import sys
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # .../python
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from gtstyle import gt_style, gt_pstar, gt_compare3, gt_cohenD  # noqa: E402
 
 STY = gt_style()
@@ -31,11 +34,46 @@ GROUP_COLORS = {
 }
 
 
+_SAMPLES_BY_FILE = {
+    "Founder_K_variants.txt": ("Kelle", "Zoroark", "17-B121"),
+    "Founder_S_variants.txt": ("Spock", "CJ11-16Miles_Fb", "Tildy", "Zoroark"),
+    "Founder_K_variants_from_bcftoolstriodnm2.txt": ("Kelle",),
+}
+
+
+def _gt(field):
+    alleles = field.split(";")[1].replace("|", "/").split("/")
+    if "." in alleles:
+        raise ValueError("Missing genotype in relative comparison")
+    return tuple(sorted(alleles))
+
+
+def read_records(folder, fname):
+    """Return the qualifying founder rows in their original order."""
+    df = pd.read_csv(Path(folder) / fname, sep="\t")
+    names = _SAMPLES_BY_FILE[fname]
+    if len(names) == 1:
+        fields = df.iloc[:, 5].str.split(";")
+        if not fields.str[0].eq("Kelle").all():
+            raise ValueError("Expected Kelle in first sample column")
+        vaf = pd.to_numeric(fields.str[-1], errors="coerce")
+        keep = vaf > 0
+    else:
+        cols = list(df.columns[5:])
+        if tuple(c.split(";")[0] for c in cols) != names:
+            raise ValueError("Check sample order in " + fname)
+        founder = df[cols[0]].map(_gt)
+        keep = pd.Series(True, index=df.index)
+        for col in cols[1:]:
+            keep &= founder != df[col].map(_gt)
+    return df.loc[keep].reset_index(drop=True)
+
+
 def sig_stars(p, ns_label=None):
     """Significance label for a p-value; alias for gt_pstar.
 
-    Thresholds are 0.05 / 0.01 / 0.001, with '0.05' in the borderline band and
-    'n/s' otherwise. `ns_label` is accepted for call-site compatibility and is
+    Thresholds are 0.05 / 0.01 / 0.001, with two significant digits for
+    values in [0.050, 0.060) and 'n/s' otherwise. `ns_label` is accepted for call-site compatibility and is
     not used.
     """
     return gt_pstar(p)
